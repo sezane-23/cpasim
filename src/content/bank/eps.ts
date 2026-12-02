@@ -1,7 +1,7 @@
 import { $, MONTHS, T, at, idx, num, pct, pick, r0, r2, rg } from "./_kit";
 
 export default [
-  T("EPS-01", "EQ", "c", "Weighted-average shares for basic EPS", [467, 1068, 1795, 1286, 278], {
+  T("EPS-01", "EQ", "c", "Weighted-average shares for basic EPS", [467, 1068, 1795, 1286, 278, 418, 520, 621, 941, 1046, 1321, 1855], {
     beg: rg(50, 500, 10), iss: rg(5, 100, 5), im: [2, 3, 4, 5, 7, 9], buy: rg(0, 30, 2), bm: [6, 8, 10, 11], sd: [0, 0.1, 0.2], sdm: [4, 6, 8],
   }, (v) => {
     const k = 1000;

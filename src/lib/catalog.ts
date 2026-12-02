@@ -30,7 +30,7 @@ export const TYPES: Record<EventType, string> = {
   compute: "Compute",
   text: "Make the call",
   calendar: "Filing calendar",
-  choice: "Choose the treatment",
+  choice: "Pick one",
 };
 
 export const KINDS: Record<TrapKind, { label: string; cat: TrapCat }> = {

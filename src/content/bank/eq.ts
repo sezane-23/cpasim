@@ -59,7 +59,7 @@ export default [
     };
   }, (v) => v.cost + v.sell1 > 0 && (v.ask === 0 || v.sell1 < 0)),
 
-  T("EQ-05", "EQ", "x", "Treasury stock concepts", [1059, 1326, 741, 769, 788, 1943, 1718, 524, 2305], { i: idx(6) }, (v) => {
+  T("EQ-05", "EQ", "x", "Treasury stock concepts", [1059, 1326, 741, 769, 788, 1943, 1718, 524, 2305, 688], { i: idx(6) }, (v) => {
     const q = at([
       ["Which statement about the cost vs par (legal) methods for treasury stock is true?", "APIC–treasury stock is used only under the cost method", [["Gains go to the income statement under the par method", "account", "Neither method puts TS gains in income."], ["Losses go to income under the cost method", "account", "Never in income."], ["The par method uses APIC–treasury stock for all gains", "account", "That account is a cost-method account."]]],
       ["Halden buys back 10% of its common stock. What's the effect?", "Total equity falls, so the debt-to-total-capital ratio rises", [["Total equity is unchanged", "amount", "Cash goes out and equity falls."], ["The shares are permanently retired", "account", "Treasury shares are issued but not outstanding; they can be reissued."], ["Treasury shareholders keep voting rights", "account", "Treasury shares have no votes or dividends."]]],
@@ -96,7 +96,7 @@ export default [
     };
   }),
 
-  T("EQ-07", "EQ", "x", "Stock dividends, splits and rights", [246, 548, 1228, 2137, 642, 797, 1769, 375], { i: idx(5) }, (v) => {
+  T("EQ-07", "EQ", "x", "Stock dividends, splits and rights", [246, 548, 1228, 2137, 642, 797, 1769, 375, 272, 1887], { i: idx(5) }, (v) => {
     const q = at([
       ["Halden declares a 5% stock dividend. Effect on assets, total equity and retained earnings?", "Assets no effect; total equity no effect; retained earnings decrease", [["Assets decrease; equity decreases; RE decreases", "account", "No cash leaves: assets and total equity don't change."], ["No effect on any of them", "amount", "RE decreases (moved to paid-in capital)."], ["Equity increases; RE decreases", "amount", "It's a reshuffle inside equity."]]],
       ["Halden declares a 30% stock dividend. How is it recorded?", "At par: debit retained earnings, credit common stock for par value", [["At fair value, with the excess to APIC", "allocate", "Large stock dividends (over 20–25%) are recorded at par."], ["No entry, like a split", "account", "A stock dividend is recorded; a split isn't."], ["As a liability until issued", "account", "Stock dividends distributable is equity, not a liability."]]],
@@ -112,7 +112,7 @@ export default [
     };
   }),
 
-  T("EQ-08", "EQ", "c", "Property dividend", [514, 596, 1969], { sh: rg(1, 10, 1), bv: rg(5, 50, 1), fv: rg(10, 80, 1), ask: idx(2) }, (v) => {
+  T("EQ-08", "EQ", "c", "Property dividend", [514, 596, 1969, 561, 2346], { sh: rg(1, 10, 1), bv: rg(5, 50, 1), fv: rg(10, 80, 1), ask: idx(2) }, (v) => {
     const n = v.sh * 1000;
     const gain = (v.fv - v.bv) * n;
     return {
@@ -214,7 +214,7 @@ export default [
     };
   }, (v) => (v.eq + v.issue) * v.cap > v.debt && v.issue > 0),
 
-  T("EQ-14", "EQ", "x", "Equity statement errors", [318, 791, 1736, 1891, 2349, 375], { i: idx(4) }, (v) => {
+  T("EQ-14", "EQ", "x", "Equity statement errors", [318, 791, 1736, 1891, 2349, 375, 740, 1954], { i: idx(4) }, (v) => {
     const q = at([
       ["In Halden's draft statement of changes in equity, a pension remeasurement loss was put in the retained earnings column. What's wrong?", "It belongs in the AOCI column", [["Nothing: pension losses hit RE", "class", "Pension remeasurements are OCI."], ["It belongs in net income", "class", "Not yet: it sits in OCI first."], ["It belongs in common stock", "class", "No."]]],
       ["Halden's draft shows cash dividends in the AOCI column. Correct placement?", "Retained earnings", [["Additional paid-in capital", "class", "Dividends are distributions of earnings."], ["AOCI is fine", "class", "Dividends aren't OCI."], ["Net income", "class", "Dividends aren't expenses."]]],

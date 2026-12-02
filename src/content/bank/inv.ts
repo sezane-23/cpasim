@@ -30,7 +30,7 @@ export default [
     };
   }, (v) => v.grow1 + v.grow2 > 0),
 
-  T("INV-02", "INV", "x", "Dollar-value LIFO concepts", [280, 1111, 1127, 1860, 194, 1017], { i: idx(5) }, (v) => {
+  T("INV-02", "INV", "x", "Dollar-value LIFO concepts", [280, 1111, 1127, 1860, 194, 1017, 1061], { i: idx(5) }, (v) => {
     const q = at([
       ["Under the double-extension method, Halden's price index is computed as", "Ending inventory at current-year cost ÷ ending inventory at base-year cost", [["Base-year cost ÷ current-year cost", "flip", "Current over base, not the reverse."], ["Ending inventory ÷ beginning inventory", "account", "That compares quantities and prices together, not price level only."], ["Current cost ÷ last year's cost", "account", "Link-chain compares to last year; double-extension compares to the base year."]]],
       ["Which statement about dollar-value LIFO is FALSE?", "Ending inventory under DV LIFO must be greater than ending inventory at base-year cost", [["A price index converts inventory to base-year dollars", "account", "That's true."], ["Inventory is measured in dollars adjusted for price levels", "account", "That's true."], ["Beginning inventory at base-year cost equals the DV LIFO amount for the base year", "account", "True in the base year."]]],
@@ -46,7 +46,7 @@ export default [
     };
   }),
 
-  T("INV-03", "INV", "c", "Lower of cost or net realizable value", [1091, 1160, 2257, 484], {
+  T("INV-03", "INV", "c", "Lower of cost or net realizable value", [1091, 1160, 2257, 484, 465], {
     cost: rg(20, 60, 1), sell: rg(30, 80, 1), comp: rg(2, 15, 1), rc: rg(10, 50, 1), units: rg(1, 10, 1),
   }, (v) => {
     const nrv = v.sell - v.comp;
@@ -83,7 +83,7 @@ export default [
     };
   }, (v) => v.sell - v.comp - v.sell * v.np > 0 && v.rc !== v.cost),
 
-  T("INV-05", "INV", "c", "Cost flow: periodic vs perpetual", [463, 617, 950, 742, 1418, 1977], {
+  T("INV-05", "INV", "c", "Cost flow: periodic vs perpetual", [463, 617, 950, 742, 1418, 1977, 705], {
     b: rg(100, 400, 10), bc: rg(10, 20, 1), p1: rg(100, 400, 10), c1: rg(12, 24, 1), s: rg(150, 500, 10), p2: rg(100, 300, 10), c2: rg(14, 28, 1), m: idx(3),
   }, (v) => {
     const B = v.b * 10, P1 = v.p1 * 10, S = v.s * 10, P2 = v.p2 * 10;

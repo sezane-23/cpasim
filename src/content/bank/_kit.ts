@@ -27,3 +27,9 @@ export const idx = (n: number): VarSpec => Array.from({ length: n }, (_, i) => i
 export const pv1 = (r: number, n: number) => Math.pow(1 + r, -n);
 export const pvA = (r: number, n: number) => (1 - Math.pow(1 + r, -n)) / r;
 export const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"] as const;
+
+/** Factors rounded to 4 places, the way exam tables print them. */
+export const f4 = (x: number) => Math.round(x * 10000) / 10000;
+export const fvA = (r: number, n: number) => (Math.pow(1 + r, n) - 1) / r;
+/** Tolerance for answers built from table factors: 0.1% (min $2). */
+export const ftol = (x: number) => Math.max(2, Math.abs(x) * 0.001);

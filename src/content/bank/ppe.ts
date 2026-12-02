@@ -56,7 +56,7 @@ export default [
     };
   }, (v) => v.fee > 0 || v.price !== v.a + v.b + v.c),
 
-  T("PPE-04", "PPE", "c", "Capitalized interest: avoidable interest", [870, 960, 456, 917, 589, 1544, 1097], {
+  T("PPE-04", "PPE", "c", "Capitalized interest: avoidable interest", [870, 960, 456, 917, 589, 1544, 1097, 803, 1022], {
     spec: rg(1, 8, 1), sr: [0.05, 0.06, 0.08], gen1: rg(2, 10, 1), r1: [0.07, 0.09], gen2: rg(2, 10, 1), r2: [0.1, 0.12], avg: rg(2, 14, 1),
   }, (v) => {
     const M = 1_000_000;
@@ -209,7 +209,7 @@ export default [
     };
   }),
 
-  T("PPE-12", "PPE", "c", "Depletion of a natural resource", [771, 2049], {
+  T("PPE-12", "PPE", "c", "Depletion of a natural resource", [771, 2049, 330], {
     buy: rg(1000, 4000, 100), dev: rg(100, 800, 50), aro: rg(0, 300, 20), res: rg(0, 400, 50), tons: rg(500, 2000, 100), mined: rg(20, 200, 10),
   }, (v) => {
     const k = 1000;
@@ -229,7 +229,7 @@ export default [
   }),
 
   // ---------- intangibles ----------
-  T("PPE-13", "PPE", "c", "What can be capitalized as an intangible", [374, 761, 1655, 1413, 396, 735, 1771, 1516], {
+  T("PPE-13", "PPE", "c", "What can be capitalized as an intangible", [374, 761, 1655, 1413, 396, 735, 1771, 1516, 1128], {
     legal: rg(10, 90, 2), rd: rg(50, 400, 10), def: rg(0, 80, 5), win: idx(2), copy: rg(0, 40, 5), org: rg(5, 30, 1),
   }, (v) => {
     const k = 1000;
@@ -294,7 +294,7 @@ export default [
   }),
 
   // ---------- impairment ----------
-  T("PPE-17", "PPE", "c", "Impairment of an asset held and used", [355, 733, 1814, 590, 1207, 433, 350], {
+  T("PPE-17", "PPE", "c", "Impairment of an asset held and used", [355, 733, 1814, 590, 1207, 433, 350, 228], {
     cv: rg(200, 900, 10), und: rg(150, 1000, 10), fv: rg(100, 800, 10), r: [0, 0.21, 0.3, 0.35], ask: idx(2),
   }, (v) => {
     const k = 1000;
@@ -331,7 +331,7 @@ export default [
     };
   }, (v) => v.cv * 1000 > (v.fv - v.cts) * 1000),
 
-  T("PPE-19", "PPE", "c", "Held for sale: recoveries after a write-down", [261, 379, 558, 687, 713, 1057, 1402, 1849], {
+  T("PPE-19", "PPE", "c", "Held for sale: recoveries after a write-down", [261, 379, 558, 687, 713, 1057, 1402, 1849, 632], {
     cv: rg(300, 900, 10), w: rg(20, 200, 10), up: rg(10, 300, 10),
   }, (v) => {
     const k = 1000;

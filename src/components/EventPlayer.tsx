@@ -89,7 +89,7 @@ export function EventPlayer({ ev, mode, onAttempt, onDone, doneLabel = "Next", p
         <span className="chip">{ev.id}</span>
         <span className="chip">{CHAPTERS[ev.chapter]}</span>
         <span className="chip">{TYPES[ev.type]}</span>
-        {ev.variable && <span className="chip" title="The numbers change each time this comes back">New numbers each visit</span>}
+        {ev.variable && <span className="chip" title="This changes each time it comes back">{ev.type === "choice" ? "Changes each visit" : "New numbers each visit"}</span>}
         {mode !== "first" && <span className="chip border-orange-soft text-orange-ink">{mode === "fix" ? "Fixing a finding" : "Review"}</span>}
       </div>
       <div>

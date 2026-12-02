@@ -1,8 +1,8 @@
-import { $, MONTHS, T, at, idx, je, num, pct, pick, pvA, r0, rg } from "./_kit";
+import { $, MONTHS, T, at, idx, num, pct, pick, pvA, r0, rg, f4, ftol } from "./_kit";
 
 export default [
   // ---------- credit losses ----------
-  T("REV-01", "REV", "c", "Allowance from an aging schedule", [200, 2054, 913, 1727], {
+  T("REV-01", "REV", "c", "Allowance from an aging schedule", [200, 2054, 913, 1727, 1084], {
     a: rg(40, 200, 5), b: rg(5, 40, 1), c: rg(1, 10, 1), pa: [0.01, 0.02, 0.03, 0.05], pb: [0.1, 0.15, 0.2], pc: [0.4, 0.5, 0.7], beg: rg(-3, 8, 1),
   }, (v) => {
     const k = 1000;
@@ -89,7 +89,7 @@ export default [
     };
   }),
 
-  T("REV-06", "REV", "c", "Interest income on a note recorded at present value", [1527, 1915, 1375, 613, 1703, 490], {
+  T("REV-06", "REV", "c", "Interest income on a note recorded at present value", [1527, 1915, 1375, 613, 1703, 490, 823], {
     face: rg(100, 900, 50), yrs: [2, 3, 4], r: [0.08, 0.1, 0.12], fee: rg(0, 10, 2),
   }, (v) => {
     const F = v.face * 1000;
@@ -111,15 +111,15 @@ export default [
     pmt: rg(5, 20, 1), n: [5, 8, 10], r: [0.08, 0.1, 0.12], cv: rg(20, 80, 5),
   }, (v) => {
     const P = v.pmt * 1000;
-    const pv = r0(P * pvA(v.r, v.n));
+    const pv = r0(P * f4(pvA(v.r, v.n)));
     const gain = pv - v.cv * 1000;
     return {
-      text: `Halden sells used equipment (carrying amount ${$(v.cv * 1000)}) for a noninterest-bearing note: ${v.n} annual payments of ${$(P)}, the first due in a year. The market rate is ${pct(v.r)}. What gain (loss) on the sale does Halden report?`,
+      text: `Halden sells used equipment (carrying amount ${$(v.cv * 1000)}) for a noninterest-bearing note: ${v.n} annual payments of ${$(P)}, the first due in a year. The market rate is ${pct(v.r)} (PV of an ordinary annuity, ${v.n} periods: ${f4(pvA(v.r, v.n))}; annuity due: ${f4(pvA(v.r, v.n - 1) + 1)}). What gain (loss) on the sale does Halden report?`,
       fields: [num("Gain (loss)", gain, [
         [P * v.n - v.cv * 1000, "raw", "Measure the selling price at the note's present value."],
-        [r0(P * (pvA(v.r, v.n - 1) + 1)) - v.cv * 1000, "timing", "The first payment is in a year: ordinary annuity."],
-      ], 2)],
-      why: `PV = ${$(P)} × ${pvA(v.r, v.n).toFixed(4)} = ${$(pv)} − carrying ${$(v.cv * 1000)} = ${$(gain)}.`,
+        [r0(P * f4(pvA(v.r, v.n - 1) + 1)) - v.cv * 1000, "timing", "The first payment is in a year: ordinary annuity."],
+      ], ftol(pv))],
+      why: `PV = ${$(P)} × ${f4(pvA(v.r, v.n))} = ${$(pv)} − carrying ${$(v.cv * 1000)} = ${$(gain)}.`,
       note: "Sale for a note: price = PV of payments at market rate. Gain = PV − carrying amount.",
     };
   }),
@@ -156,7 +156,7 @@ export default [
   })),
 
   // ---------- revenue recognition ----------
-  T("REV-10", "REV", "x", "Five-step model: obligations, modifications and costs", [342, 540, 1537, 530, 1479, 633], { i: idx(5) }, (v) => {
+  T("REV-10", "REV", "x", "Five-step model: obligations, modifications and costs", [342, 540, 1537, 530, 1479, 633, 734, 1427], { i: idx(5) }, (v) => {
     const q = at([
       ["Halden sells equipment with two years of support. How is revenue recognized?", "Allocate the price to each performance obligation and recognize each as it's satisfied: equipment at delivery, support over two years", [["All at delivery", "timing", "Support is a separate obligation satisfied over time."], ["All over two years", "timing", "The equipment is distinct and delivered at once."], ["When the customer pays", "timing", "Revenue follows satisfaction of obligations, not payment."]]],
       ["Which is NOT part of deciding whether a promised good is distinct?", "Whether it's similar in nature to other goods in the contract", [["The customer can benefit from it on its own or with readily available resources", "account", "That's one of the distinctness tests."], ["It's separately identifiable from other promises", "account", "That's the other distinctness test."], ["It isn't highly interdependent with other promises", "account", "Interdependence is part of 'separately identifiable'."]]],
@@ -189,7 +189,7 @@ export default [
     };
   }),
 
-  T("REV-12", "REV", "c", "Revenue on a contract recognized over time", [2080, 1056, 487, 652, 1275], {
+  T("REV-12", "REV", "c", "Revenue on a contract recognized over time", [2080, 1056, 487, 652, 1275, 1081], {
     price: rg(5, 30, 1), est: rg(60, 90, 2), inc1: rg(15, 45, 5), inc2: rg(20, 40, 5), bill: rg(10, 60, 5), y: idx(2),
   }, (v) => {
     const M = 100_000;
@@ -298,7 +298,7 @@ export default [
     };
   }, (v) => (v.units * 10 * v.sold) % 1 === 0),
 
-  T("REV-19", "REV", "x", "Who owns consigned goods", [846, 284, 686, 210, 1536, 1499], { i: idx(4) }, (v) => {
+  T("REV-19", "REV", "x", "Who owns consigned goods", [846, 284, 686, 210, 1536, 1499, 2038], { i: idx(4) }, (v) => {
     const q = at([
       ["Halden ships goods to a dealer on consignment. What entry does Halden make for revenue at shipment?", "None: no sale until the dealer sells to a customer", [["Record the sale at shipment", "timing", "Control hasn't passed: the dealer is an agent."], ["Record a receivable from the dealer", "timing", "No receivable until the goods are sold."], ["Record deferred revenue", "account", "No cash has been received."]]],
       ["Halden acts as consignee for a supplier's rugs and sells some. What does Halden report?", "Commission revenue only; the rugs never appear in Halden's inventory", [["The full selling price as revenue", "account", "Halden is an agent: report the commission, net."], ["The unsold rugs as inventory", "account", "The consignor owns them."], ["Both inventory and gross revenue", "account", "Neither: Halden is just an agent."]]],

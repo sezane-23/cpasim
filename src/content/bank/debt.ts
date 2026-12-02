@@ -1,4 +1,4 @@
-import { $, MONTHS, T, at, idx, je, num, pct, pick, pv1, pvA, r0, rg } from "./_kit";
+import { $, MONTHS, T, at, f4, ftol, idx, je, num, pct, pick, pv1, pvA, r0, rg } from "./_kit";
 
 export default [
   T("DEBT-01", "DEBT", "x", "Kinds of bonds", [207, 1381, 1558, 1893], { i: idx(3) }, (v) => {
@@ -15,22 +15,23 @@ export default [
     };
   }),
 
-  T("DEBT-02", "DEBT", "c", "Price a bond issue", [1113, 381], {
+  T("DEBT-02", "DEBT", "c", "Price a bond issue", [1113, 381, 1750, 954], {
     face: rg(200, 1000, 50), cr: [0.06, 0.08, 0.1], mr: [0.05, 0.07, 0.09, 0.11, 0.12], yrs: [5, 8, 10],
   }, (v) => {
     const F = v.face * 1000;
     const i = v.mr / 2, n = v.yrs * 2, c = (F * v.cr) / 2;
-    const price = r0(c * pvA(i, n) + F * pv1(i, n));
-    const annual = r0(F * v.cr * pvA(v.mr, v.yrs) + F * pv1(v.mr, v.yrs));
+    const price = r0(c * f4(pvA(i, n)) + F * f4(pv1(i, n)));
+    const annual = r0(F * v.cr * f4(pvA(v.mr, v.yrs)) + F * f4(pv1(v.mr, v.yrs)));
+    const tab = `PV factors — ${pct(i)}, ${n} periods: annuity ${f4(pvA(i, n))}, single sum ${f4(pv1(i, n))}. ${pct(v.mr)}, ${v.yrs} periods: annuity ${f4(pvA(v.mr, v.yrs))}, single sum ${f4(pv1(v.mr, v.yrs))}. ${pct(v.cr / 2)}, ${n} periods: annuity ${f4(pvA(v.cr / 2, n))}, single sum ${f4(pv1(v.cr / 2, n))}.`;
     const stated = F;
     return {
-      text: `Halden issues ${$(F)} of ${v.yrs}-year, ${pct(v.cr)} bonds paying interest semiannually. The market rate for similar bonds is ${pct(v.mr)}. What are the issue proceeds? (Compute the present values; round to the dollar.)`,
+      text: `Halden issues ${$(F)} of ${v.yrs}-year, ${pct(v.cr)} bonds paying interest semiannually. The market rate for similar bonds is ${pct(v.mr)}. What are the issue proceeds?\n${tab}`,
       fields: [num("Issue price", price, [
         [annual, "timing", "Interest is paid twice a year: use half the market rate and twice the number of periods."],
         [stated, "raw", "Face value only results when the coupon equals the market rate."],
-        [r0(c * pvA(v.cr / 2, n) + F * pv1(v.cr / 2, n)), "carrying", "Discount the cash flows at the market rate, not the coupon rate."],
-      ], 2)],
-      why: `Coupon ${$(c)} per period × PV annuity (${pct(i)}, ${n}) + ${$(F)} × PV of 1 (${pct(i)}, ${n}) = ${$(price)}. ${price > F ? "Coupon above market → premium." : "Coupon below market → discount."}`,
+        [r0(c * f4(pvA(v.cr / 2, n)) + F * f4(pv1(v.cr / 2, n))), "carrying", "Discount the cash flows at the market rate, not the coupon rate."],
+      ], ftol(price))],
+      why: `Coupon ${$(c)} per period × ${f4(pvA(i, n))} + ${$(F)} × ${f4(pv1(i, n))} = ${$(price)}. ${price > F ? "Coupon above market → premium." : "Coupon below market → discount."}`,
       note: "Bond price = PV of coupons + PV of face, both at the MARKET rate per period.",
     };
   }, (v) => v.cr !== v.mr),
@@ -76,7 +77,7 @@ export default [
     };
   }, (v) => v.i === 0 || v.costs > 0),
 
-  T("DEBT-05", "DEBT", "c", "Interest expense for a partial year", [499, 1643, 411, 560, 1872], {
+  T("DEBT-05", "DEBT", "c", "Interest expense for a partial year", [499, 1643, 411, 560, 1872, 221, 547], {
     p: rg(100, 900, 50), r: [0.06, 0.08, 0.1, 0.12, 0.15], m: rg(2, 11, 1),
   }, (v) => {
     const P = v.p * 1000;
@@ -173,24 +174,25 @@ export default [
     pmt: rg(10, 60, 5), n: [4, 5, 6, 8], r: [0.08, 0.1, 0.12], i: idx(2),
   }, (v) => {
     const P = v.pmt * 1000;
-    const ord = r0(P * pvA(v.r, v.n));
-    const due = r0(P * pvA(v.r, v.n - 1) + P);
+    const ord = r0(P * f4(pvA(v.r, v.n)));
+    const due = r0(P * f4(pvA(v.r, v.n - 1)) + P);
+    const tab = `\nPV of an ordinary annuity at ${pct(v.r)}: ${v.n - 1} periods ${f4(pvA(v.r, v.n - 1))}; ${v.n} periods ${f4(pvA(v.r, v.n))}.`;
     const after = due - P;
     return {
       text: v.i === 0
-        ? `Halden buys equipment by signing a note: ${v.n} annual payments of ${$(P)}, the first one year from today, with no stated interest. Halden's borrowing rate is ${pct(v.r)}. At what amount does Halden record the note?`
-        : `Halden signs a noninterest-bearing note for consulting work: ${v.n} annual payments of ${$(P)}, the first due today (paid at signing). The imputed rate is ${pct(v.r)}. What is the note's carrying amount right after the first payment?`,
+        ? `Halden buys equipment by signing a note: ${v.n} annual payments of ${$(P)}, the first one year from today, with no stated interest. Halden's borrowing rate is ${pct(v.r)}. At what amount does Halden record the note?${tab}`
+        : `Halden signs a noninterest-bearing note for consulting work: ${v.n} annual payments of ${$(P)}, the first due today (paid at signing). The imputed rate is ${pct(v.r)}. What is the note's carrying amount right after the first payment?${tab}`,
       fields: [num("Note carrying amount", v.i === 0 ? ord : after, [
         [P * v.n, "raw", "With no stated rate, record at present value using an imputed rate."],
         [v.i === 0 ? due : due, v.i === 0 ? "timing" : "timing", v.i === 0 ? "First payment is in a year: ordinary annuity." : "Subtract the payment made at signing."],
         [v.i === 0 ? ord - P : ord, "carrying", v.i === 0 ? "Nothing's been paid yet." : "Payments start today: annuity due."],
-      ], 2)],
-      why: v.i === 0 ? `PV ordinary annuity: ${$(P)} × ${pvA(v.r, v.n).toFixed(4)} = ${$(ord)}.` : `PV annuity due ${$(due)} − first payment ${$(P)} = ${$(after)}.`,
+      ], ftol(v.i === 0 ? ord : after))],
+      why: v.i === 0 ? `PV ordinary annuity: ${$(P)} × ${f4(pvA(v.r, v.n))} = ${$(ord)}.` : `PV annuity due ${$(due)} − first payment ${$(P)} = ${$(after)}.`,
       note: "No stated rate → record at PV with an imputed rate. Annuity due if the first payment is today.",
     };
   }),
 
-  T("DEBT-12", "DEBT", "c", "Troubled debt restructuring: settle with an asset", [1935, 308, 1190], {
+  T("DEBT-12", "DEBT", "c", "Troubled debt restructuring: settle with an asset", [1935, 308, 1190, 440], {
     debt: rg(100, 300, 10), fv: rg(50, 200, 10), cv: rg(40, 220, 10), i: idx(2),
   }, (v) => {
     const D = v.debt * 1000, FV = v.fv * 1000, CV = v.cv * 1000;
@@ -225,7 +227,7 @@ export default [
     };
   }),
 
-  T("DEBT-14", "DEBT", "x", "When is debt extinguished?", [679], {}, () => ({
+  T("DEBT-14", "DEBT", "x", "When is debt extinguished?", [679, 2003], {}, () => ({
     text: "Halden puts government securities into an irrevocable trust to pay off its old bonds, but bondholders haven't released Halden. What's the accounting?",
     fields: [pick("Treatment", "No extinguishment: the debt stays on the books (an in-substance defeasance)", [
       ["Extinguish the debt and recognize a gain or loss", "timing", "Debt is extinguished only by paying it or being legally released."],
@@ -236,7 +238,7 @@ export default [
     note: "Extinguishment = paid or legally released. Defeasance trust ≠ extinguishment.",
   })),
 
-  T("DEBT-15", "DEBT", "c", "Current portion when short-term debt is refinanced", [673, 2167, 980, 1872], {
+  T("DEBT-15", "DEBT", "c", "Current portion when short-term debt is refinanced", [673, 2167, 980, 1872, 495, 1135, 1395, 1036, 1552], {
     st: rg(300, 900, 50), refi: rg(40, 100, 10), loc: rg(50, 300, 50), inst: rg(50, 200, 25),
   }, (v) => {
     const ST = v.st * 1000, refi = r0(ST * v.refi / 100 / 1000) * 1000;

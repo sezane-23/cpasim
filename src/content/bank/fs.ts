@@ -2,7 +2,7 @@ import { $, MONTHS, T, at, idx, je, num, pct, pick, r0, rg } from "./_kit";
 
 export default [
   // ---------- fair value ----------
-  T("FS-01", "FS", "x", "Fair value basics", [198, 808, 910, 928, 2125], { i: idx(5) }, (v) => {
+  T("FS-01", "FS", "x", "Fair value basics", [198, 808, 910, 928, 2125, 594, 1555], { i: idx(5) }, (v) => {
     const q = at([
       ["Fair value, as Halden measures it, is", "The price received to sell an asset (or paid to transfer a liability) in an orderly transaction between market participants at the measurement date", [["The price Halden paid to acquire the asset", "carrying", "That's an entry price. Fair value is an exit price."], ["The value of the asset to Halden specifically", "account", "Fair value is market-based, not entity-specific."], ["The price in a forced sale", "account", "Orderly transactions only, not forced sales."]]],
       ["Which inputs sit in Level 3 of the fair value hierarchy?", "Unobservable inputs, such as Halden's own cash flow projections", [["Quoted prices for identical assets in active markets", "class", "That's Level 1."], ["Quoted prices for similar assets", "class", "That's Level 2."], ["Interest rates and yield curves observable at common intervals", "class", "Observable market inputs are Level 2."]]],
@@ -18,7 +18,7 @@ export default [
     };
   }),
 
-  T("FS-02", "FS", "c", "Principal vs most advantageous market", [888, 1278, 2101], {
+  T("FS-02", "FS", "c", "Principal vs most advantageous market", [888, 1278, 2101, 373, 443, 1093, 1119, 1906, 1464], {
     pA: rg(40, 60, 1), cA: rg(1, 6, 1), tA: rg(0, 3, 1), pB: rg(40, 60, 1), cB: rg(1, 6, 1), tB: rg(0, 3, 1), principal: [0, 1],
   }, (v) => {
     const netA = v.pA - v.cA - v.tA, netB = v.pB - v.cB - v.tB;
@@ -51,7 +51,7 @@ export default [
   }, (v) => v.b - v.c !== v.a),
 
   // ---------- cash ----------
-  T("FS-04", "FS", "c", "What counts as cash and cash equivalents", [249, 451, 1246, 1407, 1638, 1776], {
+  T("FS-04", "FS", "c", "What counts as cash and cash equivalents", [249, 451, 1246, 1407, 1638, 1776, 1611], {
     chk: rg(10, 400, 5), petty: rg(1, 5, 1), mm: rg(20, 200, 10), tb3: rg(50, 800, 50), tb6: rg(50, 300, 50), comp: rg(10, 80, 5), post: rg(1, 10, 1), nsf: rg(1, 5, 1),
   }, (v) => {
     const k = 1000;
@@ -83,7 +83,7 @@ export default [
     };
   }),
 
-  T("FS-06", "FS", "c", "Bank reconciliation: book disbursements", [1191], { bank: rg(15, 60, 1), oBeg: rg(2, 9, 1), oEnd: rg(2, 9, 1) }, (v) => {
+  T("FS-06", "FS", "c", "Bank reconciliation: book disbursements", [1191, 641], { bank: rg(15, 60, 1), oBeg: rg(2, 9, 1), oEnd: rg(2, 9, 1) }, (v) => {
     const k = 1000;
     const ans = (v.bank - v.oBeg + v.oEnd) * k;
     return {
@@ -98,7 +98,7 @@ export default [
   }),
 
   // ---------- accounting changes & errors ----------
-  T("FS-07", "FS", "x", "Changes in estimate vs principle vs errors", [304, 479, 899, 424, 768, 1449, 2019, 1961], { i: idx(4) }, (v) => {
+  T("FS-07", "FS", "x", "Changes in estimate vs principle vs errors", [304, 479, 899, 424, 768, 1449, 2019, 1961, 2140, 879, 475, 728], { i: idx(4) }, (v) => {
     const q = at([
       ["Halden shortens the remaining useful life of its trucks. How is the change reported?", "In the current and future periods, with no restatement", [["By restating prior years", "timing", "Estimate changes are prospective."], ["As a cumulative-effect line in income", "amount", "No cumulative effect line for estimates."], ["As a prior-period adjustment", "timing", "No error was made."]]],
       ["Halden finds that a prior-year error affects the Year 1 and Year 2 statements, both shown comparatively this year. How is it reported?", "Restate Years 1 and 2; put the cumulative effect on earlier years into the opening balances of the earliest year shown", [["Correct it in current-year income", "timing", "Errors are corrected retrospectively."], ["Disclose only", "amount", "Material errors require restatement."], ["Restate, with the cumulative effect in current-year OCI", "class", "The cumulative effect adjusts opening retained earnings."]]],
@@ -168,7 +168,7 @@ export default [
   }),
 
   // ---------- income statement presentation ----------
-  T("FS-11", "FS", "x", "Unusual or infrequent items and gains on asset sales", [245, 510, 2201], { i: idx(3) }, (v) => {
+  T("FS-11", "FS", "x", "Unusual or infrequent items and gains on asset sales", [245, 510, 2201, 587, 1694], { i: idx(3) }, (v) => {
     const q = at([
       ["A hurricane — rare in Halden's region — damages a warehouse. How is the loss presented?", "As a separate line within income from continuing operations, before tax", [["Net of tax, below continuing operations", "class", "Extraordinary items no longer exist; unusual or infrequent items stay in continuing operations."], ["In other comprehensive income", "class", "It's a loss in net income."], ["Only in the footnotes", "amount", "It's recognized in income."]]],
       ["Halden sells a delivery van used in operations for more than its carrying amount. How is it shown?", "As a gain within continuing operations (net amount, pretax)", [["Gross: proceeds in revenue, carrying amount in expenses", "account", "Incidental asset sales are shown net."], ["In discontinued operations", "class", "Selling one van isn't a strategic shift."], ["In other comprehensive income", "class", "Realized gains go to net income."]]],
@@ -251,7 +251,7 @@ export default [
   }),
 
   // ---------- comprehensive income ----------
-  T("FS-16", "FS", "x", "Comprehensive income and AOCI", [625, 874, 1131, 1181, 1215, 2270, 474, 614], { i: idx(6) }, (v) => {
+  T("FS-16", "FS", "x", "Comprehensive income and AOCI", [625, 874, 1131, 1181, 1215, 2270, 474, 614, 984, 1919, 635, 370, 457, 583, 619, 1011, 1026, 1251, 691, 295, 1845], { i: idx(6) }, (v) => {
     const q = at([
       ["Which item is part of Halden's other comprehensive income?", "Gains and losses on its defined benefit pension plan not yet in pension cost", [["Gain on early extinguishment of debt", "class", "That's net income."], ["Unrealized gains on trading securities", "class", "Trading gains go through net income."], ["Loss from discontinued operations", "class", "That's in net income (so it's in comprehensive income, but not OCI)."]]],
       ["Must Halden show comprehensive income on the face of the income statement?", "No: it may use one continuous statement or two consecutive statements, with tax effects of OCI items shown or disclosed", [["Yes, always at the bottom of the income statement", "class", "A separate statement right after the income statement is also allowed."], ["Only in the statement of changes in equity", "class", "That option was eliminated."], ["Only in the notes", "class", "It must be presented in a statement."]]],
@@ -349,7 +349,7 @@ export default [
     };
   }, (v) => v.ar !== 0 && v.ap !== 0 && v.pp !== 0),
 
-  T("FS-21", "FS", "c", "Roll forward accrued interest", [2295, 1234], {
+  T("FS-21", "FS", "c", "Roll forward accrued interest", [2295, 1234, 299], {
     beg: rg(5, 40, 1), exp: rg(40, 150, 5), paid: rg(30, 140, 5),
   }, (v) => {
     const k = 1000;
@@ -365,7 +365,7 @@ export default [
     };
   }, (v) => v.beg + v.exp > v.paid),
 
-  T("FS-22", "FS", "c", "Prepaid expenses at year-end", [723, 2355], {
+  T("FS-22", "FS", "c", "Prepaid expenses at year-end", [723, 2355, 1970], {
     ins: rg(12, 96, 12), insMo: [3, 6, 9], tax: rg(12, 48, 12), taxMo: [3, 6, 9],
   }, (v) => {
     const k = 1000;
@@ -381,7 +381,7 @@ export default [
     };
   }),
 
-  T("FS-23", "FS", "x", "Interim reporting principles", [770, 1211], { i: idx(2) }, (v) => ({
+  T("FS-23", "FS", "x", "Interim reporting principles", [770, 1211, 2264], { i: idx(2) }, (v) => ({
     text: v.i === 0
       ? "How should Halden prepare its quarterly (interim) statements?"
       : "Halden pays a $48,000 annual bonus in December. How is it reported in the quarterly statements?",

@@ -35,7 +35,7 @@ export default function DeskPage() {
             You were away {away} days.{" "}
             {st.dueReviews.length > REVIEW_CAP
               ? `${st.dueReviews.length} reviews piled up, so they're spread out: ${REVIEW_CAP} a day over the next ${Math.ceil(st.dueReviews.length / REVIEW_CAP)} days. `
-              : st.dueReviews.length ? `${st.dueReviews.length} reviews are waiting. ` : ""}
+              : st.dueReviews.length ? `${st.dueReviews.length} review${st.dueReviews.length === 1 ? " is" : "s are"} waiting. ` : ""}
             Today is a normal day: about {estMinutes(left.fix, left.review, left.fresh)} minutes.
           </p>
         </section>
@@ -50,7 +50,7 @@ export default function DeskPage() {
           </div>
         </div>
         <div className="min-w-48 flex-1">
-          <div className="flex justify-between text-[12px] text-muted"><span>{finished} of {planned} done</span>{backlog > 0 && <span>{backlog} more reviews scheduled for the next days</span>}</div>
+          <div className="flex justify-between text-[12px] text-muted"><span>{finished} of {planned} done</span>{backlog > 0 && <span>{backlog} more review{backlog === 1 ? "" : "s"} moved to the next few days</span>}</div>
           <div className="mt-1 h-2 overflow-hidden rounded-full bg-line2"><div className="h-full rounded-full bg-ink transition-all" style={{ width: `${planned ? (finished / planned) * 100 : 100}%` }} /></div>
         </div>
       </section>

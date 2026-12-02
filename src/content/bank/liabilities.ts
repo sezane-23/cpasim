@@ -1,8 +1,8 @@
-import { $, MONTHS, T, at, idx, je, num, pct, pick, r0, rg } from "./_kit";
+import { $, T, at, idx, num, pct, pick, r0, rg, f4, ftol } from "./_kit";
 
 export default [
   // ---------- contingencies ----------
-  T("LIAB-01", "DEBT", "x", "Accrue, disclose, or ignore a loss contingency", [216, 746, 1164, 738, 1869, 683, 1015, 1692], { i: idx(5) }, (v) => {
+  T("LIAB-01", "DEBT", "x", "Accrue, disclose, or ignore a loss contingency", [216, 746, 1164, 738, 1869, 683, 1015, 1692, 2136, 2224, 605, 834], { i: idx(5) }, (v) => {
     const q = at([
       ["A customer sues Halden. Counsel says a loss is reasonably possible and estimates $40,000–$90,000.", "Disclose the nature and the range; don't accrue", [["Accrue $40,000, the low end", "timing", "Accrual needs a probable loss. Reasonably possible → disclose only."], ["Accrue $65,000, the midpoint", "timing", "Not probable, so nothing is accrued."], ["Neither accrue nor disclose", "amount", "Reasonably possible losses must be disclosed."]]],
       ["Halden guarantees a loan to one of its officers. The chance it ever pays is remote.", "Disclose the guarantee, even though the loss is remote", [["Accrue the full guaranteed amount", "timing", "Remote → no accrual."], ["Ignore it, since it's remote", "amount", "Guarantees are disclosed even when remote."], ["Accrue half the guarantee", "amount", "No accrual for a remote loss."]]],
@@ -18,7 +18,7 @@ export default [
     };
   }),
 
-  T("LIAB-02", "DEBT", "c", "Accrue a probable loss given a range", [336, 1505, 1890], {
+  T("LIAB-02", "DEBT", "c", "Accrue a probable loss given a range", [336, 1505, 1890, 2106, 2163, 2389], {
     lo: rg(100, 600, 50), hi: rg(700, 2000, 100), best: rg(0, 1, 1), mid: rg(0, 100, 10),
   }, (v) => {
     const lo = v.lo * 1000, hi = v.hi * 1000;
@@ -36,7 +36,7 @@ export default [
     };
   }),
 
-  T("LIAB-03", "DEBT", "x", "Gain contingencies", [190, 192, 574, 646, 872, 1610, 519], { i: idx(4) }, (v) => {
+  T("LIAB-03", "DEBT", "x", "Gain contingencies", [190, 192, 574, 646, 872, 1610, 519, 2033], { i: idx(4) }, (v) => {
     const q = at([
       "Halden won a $300,000 judgment; the defendant has appealed. How does Halden report it at year-end?",
       "Halden will probably collect $150,000 in an insurance recovery that's still being negotiated. How is it reported?",
@@ -55,7 +55,7 @@ export default [
     };
   }),
 
-  T("LIAB-04", "DEBT", "x", "Events after the balance sheet date", [403, 525, 1063, 1253], { i: idx(4) }, (v) => {
+  T("LIAB-04", "DEBT", "x", "Events after the balance sheet date", [403, 525, 1063, 1253, 289, 1535], { i: idx(4) }, (v) => {
     const q = at([
       ["A fire destroys Halden's warehouse on Jan 20, before the statements are issued.", "Disclose the event and an estimate of its effect; don't adjust year-end balances", [["Adjust year-end inventory", "timing", "The fire happened after year-end: a nonrecognized subsequent event."], ["Ignore it", "amount", "A material event after year-end must be disclosed."], ["Accrue the loss at Dec 31", "timing", "The condition didn't exist at the balance sheet date."]]],
       ["A lawsuit filed in October is settled on Jan 15 for more than the amount Halden accrued.", "Adjust the accrual to the settlement amount at Dec 31 and disclose", [["Disclose only", "timing", "The suit existed at year-end. The settlement is evidence about that condition, so it's a recognized event."], ["Record the extra loss next year", "timing", "It goes in this year's statements because the condition existed at year-end."], ["No change; the original estimate stands", "amount", "Better evidence before issuance updates the estimate."]]],
@@ -105,7 +105,7 @@ export default [
   })),
 
   // ---------- accrued liabilities ----------
-  T("LIAB-07", "DEBT", "c", "Compensated absences", [1148, 1303, 1444, 1491], {
+  T("LIAB-07", "DEBT", "c", "Compensated absences", [1148, 1303, 1444, 1491, 324, 894, 1799], {
     emp: rg(5, 40, 1), carry: rg(5, 15, 1), earned: [10, 15, 20], used: rg(5, 15, 1), cap: [15, 20, 25], pay: [150, 180, 200, 240],
   }, (v) => {
     const days = Math.min(v.cap, v.carry + v.earned - v.used);
@@ -137,7 +137,7 @@ export default [
     };
   }),
 
-  T("LIAB-09", "DEBT", "c", "Payroll taxes: what's owed vs what's expense", [1349], {
+  T("LIAB-09", "DEBT", "c", "Payroll taxes: what's owed vs what's expense", [1349, 578], {
     gross: rg(5000, 30000, 500), fit: [0.1, 0.12, 0.15], fica: [0.0765],
   }, (v) => {
     const fit = r0(v.gross * v.fit), f = r0(v.gross * v.fica);
@@ -219,7 +219,7 @@ export default [
     };
   }, (v) => v.beg + v.coll > v.paid),
 
-  T("LIAB-14", "DEBT", "x", "Exit costs, termination benefits and postemployment benefits", [508, 543, 542, 199], { i: idx(3) }, (v) => {
+  T("LIAB-14", "DEBT", "x", "Exit costs, termination benefits and postemployment benefits", [508, 543, 542, 199, 1437], { i: idx(3) }, (v) => {
     const q = at([
       ["Halden's board approves a plan to close a branch next year. When does it recognize a liability for the exit costs?", "When the costs are incurred (a present obligation exists), not when the plan is approved", [["When the board commits to the plan", "timing", "Commitment alone doesn't create the liability under U.S. GAAP."], ["When the branch closes", "timing", "Recognize when each cost is incurred, which can be before closing."], ["At year-end, for the full plan", "timing", "Only incurred costs."]]],
       ["Halden tells 40 workers they'll each get $10,000 if they stay until the plant closes in 10 months. How is the termination benefit recognized?", "Ratably over the 10 months of required service", [["All $400,000 when the plan is communicated", "timing", "With a required stay period, recognize it over that period."], ["When the plant closes", "timing", "It's earned over the service period."], ["Disclose only", "amount", "It's a probable, estimable obligation."]]],
@@ -233,7 +233,7 @@ export default [
     };
   }),
 
-  T("LIAB-15", "DEBT", "c", "Accrued compensation at year-end", [1227, 390, 199], {
+  T("LIAB-15", "DEBT", "c", "Accrued compensation at year-end", [1227, 390, 199, 2048], {
     paid: rg(300, 700, 10), sal: rg(10, 30, 1), bonusY1: rg(100, 250, 5), bonusPrior: rg(80, 200, 5),
   }, (v) => {
     const ans = (v.paid + v.sal + v.bonusY1) * 1000;
@@ -249,7 +249,7 @@ export default [
     };
   }, (v) => v.paid > v.bonusPrior + 50),
 
-  T("LIAB-16", "DEBT", "c", "Accounts payable cutoff", [460, 1567], {
+  T("LIAB-16", "DEBT", "c", "Accounts payable cutoff", [460, 1567, 678, 509], {
     ap: rg(500, 1500, 50), unmailed: rg(50, 400, 25), transit: rg(50, 200, 10), gross: rg(80, 200, 5), disc: [0.02],
   }, (v) => {
     const net = r0(v.gross * 1000 * (1 - v.disc));
@@ -283,17 +283,17 @@ export default [
     cost: rg(5, 20, 1), yrs: [10, 15, 20, 25], r: [0.06, 0.08, 0.1], i: idx(2), actual: rg(1, 20, 1),
   }, (v) => {
     const C = v.cost * 1_000_000;
-    const pv = r0(C * Math.pow(1 + v.r, -v.yrs));
+    const pv = r0(C * f4(Math.pow(1 + v.r, -v.yrs)));
     const actual = C + v.actual * 10000;
     return {
       text: v.i === 0
-        ? `Halden builds a fuel depot it must dismantle in ${v.yrs} years; dismantling is expected to cost ${$(C)}. The credit-adjusted risk-free rate is ${pct(v.r)}. At what amount does Halden record the asset retirement obligation when the depot is placed in service?`
+        ? `Halden builds a fuel depot it must dismantle in ${v.yrs} years; dismantling is expected to cost ${$(C)}. The credit-adjusted risk-free rate is ${pct(v.r)} (PV of 1 for ${v.yrs} periods: ${f4(Math.pow(1 + v.r, -v.yrs))}). At what amount does Halden record the asset retirement obligation when the depot is placed in service?`
         : `Halden's ARO has been accreted to its full ${$(C)} by the end of the depot's life. Actual dismantling costs ${$(actual)}. What loss on settlement does Halden report?`,
       fields: [num(v.i === 0 ? "ARO at placed-in-service" : "Loss on settlement", v.i === 0 ? pv : actual - C, [
         [C, v.i === 0 ? "raw" : "carrying", v.i === 0 ? "Record the ARO at fair value: the present value of the expected cost." : "The liability is settled; only the excess over the accreted ARO is a loss."],
         [v.i === 0 ? 0 : actual, v.i === 0 ? "timing" : "raw", v.i === 0 ? "Record it when the obligation arises, with the same amount capitalized to the asset." : "Only the difference from the recorded liability hits income."],
-      ], v.i === 0 ? 2 : 1)],
-      why: v.i === 0 ? `PV = ${$(C)} × 1/(1 + ${pct(v.r)})^${v.yrs} = ${$(pv)}. Dr Asset / Cr ARO; no expense at inception.` : `Paid ${$(actual)} vs ARO ${$(C)} → ${$(actual - C)} loss.`,
+      ], v.i === 0 ? ftol(pv) : 1)],
+      why: v.i === 0 ? `PV = ${$(C)} × ${f4(Math.pow(1 + v.r, -v.yrs))} = ${$(pv)}. Dr Asset / Cr ARO; no expense at inception.` : `Paid ${$(actual)} vs ARO ${$(C)} → ${$(actual - C)} loss.`,
       note: "ARO: initial = PV of expected cost, capitalized to the asset. Accretion → expense. Settlement difference → gain/loss.",
     };
   }),

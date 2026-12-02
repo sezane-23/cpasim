@@ -82,7 +82,7 @@ export default [
     note: "Tax position = anything taken (or not taken) on a return. Book estimate changes are not tax positions.",
   })),
 
-  T("TAX-06", "TAX", "x", "Uncertain tax positions: the recognition test", [439, 851, 1028], { i: idx(2) }, (v) => ({
+  T("TAX-06", "TAX", "x", "Uncertain tax positions: the recognition test", [439, 851, 1028, 1089], { i: idx(2) }, (v) => ({
     text: v.i === 0
       ? "Halden took a research credit the IRS might challenge. In step 1, when can Halden recognize any benefit from the position?"
       : "Before measuring the benefit of a disputed deduction, Halden must decide whether to recognize it at all. What's the test?",
