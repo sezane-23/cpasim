@@ -1,69 +1,90 @@
-import Image from "next/image";
+"use client";
 
-export default function Home() {
+import Link from "next/link";
+import { CHAPTERS, COMPANY, EVENTS, KINDS, QUEUE, TRAP_CATS } from "@/lib/catalog";
+import { useStore } from "@/lib/store";
+import type { ChapterKey } from "@/lib/types";
+
+function Stat({ label, value, sub }: { label: string; value: string | number; sub?: string }) {
   return (
-    <div className="flex flex-col flex-1 items-center justify-center bg-zinc-50 font-sans dark:bg-black">
-      <main className="flex flex-1 w-full max-w-3xl flex-col items-center justify-between py-32 px-16 bg-white dark:bg-black sm:items-start">
-        <Image
-          className="dark:invert h-5 w-[100px]"
-          src="/next.svg"
-          alt="Next.js logo"
-          width={100}
-          height={20}
-          priority
-        />
-        <div className="flex flex-col items-center gap-6 text-center sm:items-start sm:text-left">
-          <h1 className="max-w-xs text-3xl font-semibold leading-10 tracking-tight text-black dark:text-zinc-50">
-            To get started, edit the{" "}
-            <code className="rounded bg-black/[.06] px-1.5 py-0.5 font-mono text-[0.9em] dark:bg-white/[.08]">
-              page.tsx
-            </code>{" "}
-            file.
-          </h1>
-          <p className="max-w-md text-lg leading-8 text-zinc-600 dark:text-zinc-400">
-            Looking for a starting point or more instructions? Head over to{" "}
-            <a
-              href="https://vercel.com/templates?framework=next.js&utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Templates
-            </a>{" "}
-            or the{" "}
-            <a
-              href="https://nextjs.org/learn?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-              className="font-medium text-zinc-950 dark:text-zinc-50"
-            >
-              Learning
-            </a>{" "}
-            center.
-          </p>
+    <div className="card p-4">
+      <div className="eyebrow">{label}</div>
+      <div className="mt-1 font-display text-[28px] font-semibold">{value}</div>
+      {sub && <div className="text-[13px] text-muted">{sub}</div>}
+    </div>
+  );
+}
+
+export default function OverviewPage() {
+  const { s, openFindings, dueReviews } = useStore();
+  const answered = Object.keys(s.results).length;
+  const clean = Object.values(s.results).filter((r) => r === "clean").length;
+  const mastered = Object.values(s.cards).filter((c) => c.mastered).length;
+  const next = QUEUE.find((e) => !s.results[e.id]);
+
+  const byCh = (Object.keys(CHAPTERS) as ChapterKey[]).map((c) => {
+    const evs = EVENTS.filter((e) => e.chapter === c);
+    const done = evs.filter((e) => s.results[e.id]).length;
+    const miss = evs.filter((e) => s.results[e.id] === "finding").length;
+    return { c, total: evs.length, done, miss };
+  });
+
+  const traps = TRAP_CATS.map(([cat, label]) => ({ label, n: s.traps.filter((t) => KINDS[t.kind].cat === cat).length }));
+  const maxTrap = Math.max(1, ...traps.map((t) => t.n));
+
+  return (
+    <div className="flex flex-col gap-4">
+      <section className="card flex flex-wrap items-end justify-between gap-4 p-6">
+        <div>
+          <div className="eyebrow">{COMPANY} · Year 1 close</div>
+          <h1 className="mt-1 text-[30px] font-semibold leading-tight">{answered === 0 ? "Welcome to your first day, CFO." : "Back at the desk."}</h1>
+          <p className="mt-1 max-w-[60ch] text-muted">Every event is a real transaction at Halden. Book it right and it posts to the ledger. Miss it and it becomes an audit finding that comes back until it sticks.</p>
         </div>
-        <div className="flex flex-col gap-4 text-base font-medium sm:flex-row">
-          <a
-            className="flex h-12 w-full items-center justify-center gap-2 rounded-full bg-foreground px-5 text-background transition-colors hover:bg-[#383838] dark:hover:bg-[#ccc] md:w-[158px]"
-            href="https://vercel.com/new?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            <Image
-              className="dark:invert h-[14px] w-4"
-              src="/vercel.svg"
-              alt="Vercel logomark"
-              width={16}
-              height={14}
-            />
-            Deploy Now
-          </a>
-          <a
-            className="flex h-12 w-full items-center justify-center rounded-full border border-solid border-black/[.08] px-5 transition-colors hover:border-transparent hover:bg-black/[.04] dark:border-white/[.145] dark:hover:bg-[#1a1a1a] md:w-[158px]"
-            href="https://nextjs.org/docs?utm_source=create-next-app&utm_medium=appdir-template-tw&utm_campaign=create-next-app"
-            target="_blank"
-            rel="noopener noreferrer"
-          >
-            Documentation
-          </a>
+        <div className="flex gap-2">
+          {openFindings.length + dueReviews.length > 0 && <Link href="/findings" className="btn btn-ghost">{openFindings.length + dueReviews.length} due in Findings</Link>}
+          {next && <Link href="/desk" className="btn">{answered ? "Continue" : "Start"}: {next.title}</Link>}
         </div>
-      </main>
+      </section>
+
+      <section className="grid grid-cols-2 gap-4 md:grid-cols-4">
+        <Stat label="Events booked" value={`${answered}/${EVENTS.length}`} sub={`${Math.round((answered / EVENTS.length) * 100)}% of the casebook`} />
+        <Stat label="Clean on first try" value={answered ? `${Math.round((clean / answered) * 100)}%` : "—"} sub={`${clean} clean`} />
+        <Stat label="Open findings" value={openFindings.length} sub={`${dueReviews.length} reviews due`} />
+        <Stat label="Mastered" value={mastered} sub="3 clean returns incl. a 60+ day gap" />
+      </section>
+
+      <section className="grid gap-4 lg:grid-cols-[1fr_340px]">
+        <div className="card p-5">
+          <h2 className="text-[16px] font-semibold">Progress by chapter</h2>
+          <ul className="mt-3 flex flex-col gap-2.5">
+            {byCh.map((r) => (
+              <li key={r.c} className="grid grid-cols-[180px_1fr_56px] items-center gap-3 text-[14px]">
+                <span className="truncate">{CHAPTERS[r.c]}</span>
+                <span className="flex h-2 overflow-hidden rounded-full bg-line2">
+                  <span className="h-full bg-ink" style={{ width: `${((r.done - r.miss) / r.total) * 100}%` }} />
+                  <span className="h-full bg-orange" style={{ width: `${(r.miss / r.total) * 100}%` }} />
+                </span>
+                <span className="num text-muted">{r.done}/{r.total}</span>
+              </li>
+            ))}
+          </ul>
+        </div>
+        <div className="card p-5">
+          <h2 className="text-[16px] font-semibold">Where the traps get you</h2>
+          {s.traps.length === 0 ? (
+            <p className="mt-2 text-[14px] text-muted">No misses yet. Each wrong answer is tagged by the kind of mistake, so patterns show up here.</p>
+          ) : (
+            <ul className="mt-3 flex flex-col gap-2.5 text-[14px]">
+              {traps.map((t) => (
+                <li key={t.label}>
+                  <div className="flex justify-between"><span>{t.label}</span><span className="num text-muted">{t.n}</span></div>
+                  <div className="mt-1 h-1.5 overflow-hidden rounded-full bg-line2"><div className="h-full bg-orange" style={{ width: `${(t.n / maxTrap) * 100}%` }} /></div>
+                </li>
+              ))}
+            </ul>
+          )}
+        </div>
+      </section>
     </div>
   );
 }

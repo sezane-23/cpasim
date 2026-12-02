@@ -1,0 +1,126 @@
+// Core domain types for Trial Balance.
+
+export type ChapterKey =
+  | "REV" | "INV" | "PPE" | "LSE" | "DEBT" | "EQ" | "TAX" | "INVST"
+  | "FS" | "CF" | "ANL" | "PSHIP" | "FX" | "SEC" | "MGMT";
+
+export type EventType = "entry" | "statement" | "close" | "compute" | "text" | "calendar";
+
+/** How a wrong answer went wrong. Drives the trap log and the finding label. */
+export type TrapKind =
+  | "flip" | "account" | "class" | "amount" | "raw" | "carrying"
+  | "allocate" | "timing" | "treatment" | "shown";
+
+export type Treatment = "adjust" | "disclose" | "none";
+
+/** Raw casebook record as stored in content/events.json (compact keys). */
+export interface RawEvent {
+  id: string;
+  n: number;
+  c: ChapterKey;
+  t: string;
+  y: EventType;
+  tx: string;
+  w: string;
+  nt: string;
+  f?: RawField[];
+  k?: [string, number, number][];
+  alt?: [string, number, number][][];
+  tp?: [number, TrapKind, string][];
+  wa?: Record<string, string>;
+  tr?: Treatment;
+  v?: boolean;
+}
+
+export interface RawField {
+  l: string;
+  a?: number;
+  t?: string[];
+  d?: string;
+  tol?: number;
+  x?: [number | string, TrapKind, string][];
+}
+
+export interface JELine { a: string; dr?: number; cr?: number }
+
+export interface FieldTrap { v?: number; t?: string; date?: string; kind: TrapKind; msg: string }
+
+export interface Field {
+  k: string;
+  label: string;
+  key?: number;
+  text?: string[];
+  date?: string;
+  tol?: number;
+  traps: FieldTrap[];
+}
+
+/** Normalized event used by the app. */
+export interface HaldenEvent {
+  id: string;
+  n: number;
+  chapter: ChapterKey;
+  title: string;
+  type: EventType;
+  text: string;
+  why: string;
+  note: string;
+  fields?: Field[];
+  key?: JELine[];
+  alt?: JELine[][];
+  traps?: { v: number; kind: TrapKind; msg: string }[];
+  wrongAcct?: Record<string, string>;
+  treatment?: Treatment;
+}
+
+export type Grade =
+  | { ok: true }
+  | { ok: false; kind: TrapKind; msg: string }
+  | { incomplete: string };
+
+/** A posted journal entry in Halden's books. */
+export interface PostedJE {
+  id: string;
+  eid: string;
+  at: number;
+  lines: JELine[];
+  memo: string;
+}
+
+/**
+ * One event's place in the review cycle.
+ * step = index into REVIEW_INTERVALS for the next return.
+ */
+export interface ReviewCard {
+  eid: string;
+  step: number;
+  due: number;
+  streak: number;
+  longestGap: number;
+  lastSeen: number;
+  mastered: boolean;
+}
+
+/** A miss becomes an audit finding until it's fixed. */
+export interface Finding {
+  id: string;
+  eid: string;
+  kind: TrapKind;
+  openedAt: number;
+  closedAt?: number;
+}
+
+export interface SaveState {
+  v: 2;
+  created: number;
+  /** Simulated days added to the clock (testing the review cycle). */
+  offsetDays: number;
+  results: Record<string, "clean" | "finding">;
+  cards: Record<string, ReviewCard>;
+  findings: Finding[];
+  je: PostedJE[];
+  traps: { at: number; kind: TrapKind }[];
+  /** Active study seconds by local date key (YYYY-MM-DD). */
+  seconds: Record<string, number>;
+  seq: { je: number; af: number };
+}
