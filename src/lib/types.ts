@@ -4,7 +4,7 @@ export type ChapterKey =
   | "REV" | "INV" | "PPE" | "LSE" | "DEBT" | "EQ" | "TAX" | "INVST"
   | "FS" | "CF" | "ANL" | "PSHIP" | "FX" | "SEC" | "MGMT";
 
-export type EventType = "entry" | "statement" | "close" | "compute" | "text" | "calendar";
+export type EventType = "entry" | "statement" | "close" | "compute" | "text" | "calendar" | "choice";
 
 /** How a wrong answer went wrong. Drives the trap log and the finding label. */
 export type TrapKind =
@@ -45,12 +45,21 @@ export interface JELine { a: string; dr?: number; cr?: number }
 
 export interface FieldTrap { v?: number; t?: string; date?: string; kind: TrapKind; msg: string }
 
+export interface Choice {
+  label: string;
+  ok?: boolean;
+  /** For wrong options: how it's wrong and the coaching message. */
+  kind?: TrapKind;
+  msg?: string;
+}
+
 export interface Field {
   k: string;
   label: string;
   key?: number;
   text?: string[];
   date?: string;
+  choices?: Choice[];
   tol?: number;
   traps: FieldTrap[];
 }
@@ -71,6 +80,10 @@ export interface HaldenEvent {
   traps?: { v: number; kind: TrapKind; msg: string }[];
   wrongAcct?: Record<string, string>;
   treatment?: Treatment;
+  /** True when the numbers regenerate on every visit. */
+  variable?: boolean;
+  /** Where the event came from: original casebook or the screened bank. */
+  source?: "casebook" | "bank";
 }
 
 export type Grade =
@@ -111,7 +124,7 @@ export interface Finding {
 }
 
 export interface SaveState {
-  v: 2;
+  v: 3;
   created: number;
   /** Simulated days added to the clock (testing the review cycle). */
   offsetDays: number;
@@ -120,7 +133,13 @@ export interface SaveState {
   findings: Finding[];
   je: PostedJE[];
   traps: { at: number; kind: TrapKind }[];
+  /** Times each event has been shown; seeds the next set of numbers. */
+  visits: Record<string, number>;
+  /** Work done per local date key. */
+  daily: Record<string, DayLog>;
   /** Active study seconds by local date key (YYYY-MM-DD). */
   seconds: Record<string, number>;
   seq: { je: number; af: number };
 }
+
+export interface DayLog { fresh: number; reviews: number; fixes: number; clean: number; misses: number }

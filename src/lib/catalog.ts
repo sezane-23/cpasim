@@ -1,4 +1,6 @@
 import raw from "@/content/events.json";
+import { TEMPLATES } from "@/content/bank";
+import { instantiate, type Template } from "./variants";
 import type { ChapterKey, EventType, HaldenEvent, JELine, RawEvent, TrapKind } from "./types";
 
 export const COMPANY = "Halden Supply Co.";
@@ -28,6 +30,7 @@ export const TYPES: Record<EventType, string> = {
   compute: "Compute",
   text: "Make the call",
   calendar: "Filing calendar",
+  choice: "Choose the treatment",
 };
 
 export const KINDS: Record<TrapKind, { label: string; cat: TrapCat }> = {
@@ -51,8 +54,8 @@ export const TRAP_CATS: [Exclude<TrapCat, "shown">, string][] = [
   ["timing", "Wrong timing"],
 ];
 
-/** A = asset, XA = contra-asset, L = liability, XL = contra-liability, E = equity, R = revenue/gain, X = expense/loss, C = other casebook account. */
-export type AcctClass = "A" | "XA" | "L" | "XL" | "E" | "R" | "X" | "C";
+/** A = asset, XA = contra-asset, L = liability, XL = contra-liability, E = equity, XE = contra-equity, R = revenue/gain, X = expense/loss, C = other casebook account. */
+export type AcctClass = "A" | "XA" | "L" | "XL" | "E" | "XE" | "R" | "X" | "C";
 
 export const ACCOUNTS: Record<string, AcctClass> = {
   Cash: "A", "Accounts receivable": "A", "Allowance for credit losses": "XA", "Prepaid expenses": "A",
@@ -64,6 +67,20 @@ export const ACCOUNTS: Record<string, AcctClass> = {
   "Service revenue": "R", "Gain on lawsuit": "R",
   "Interest expense": "X", "Depreciation expense": "X", "Credit loss expense": "X",
   "Repairs and maintenance expense": "X", "Freight expense": "X", "Testing and setup expense": "X", "Legal expense": "X",
+  // broader chart used by bank-derived events
+  "Notes receivable": "A", "Interest receivable": "A", "Investments": "A", "Investment in subsidiary": "A", "Equity-method investment": "A",
+  "Deferred tax asset": "A", "Building": "A", "Goodwill": "A", "Patents": "A", "Right-of-use asset": "A", "Prepaid insurance": "A",
+  "Prepaid rent": "A", "Supplies": "A", "Treasury stock": "XE", "Allowance to reduce inventory to NRV": "XA",
+  "Wages payable": "L", "Salaries payable": "L", "Income taxes payable": "L", "Deferred tax liability": "L", "Dividends payable": "L",
+  "Lease liability": "L", "Warranty liability": "L", "Sales tax payable": "L", "Mortgage payable": "L",
+  "Asset retirement obligation": "L", "Litigation liability": "L", "Accrued liabilities": "L",
+  "Additional paid-in capital — treasury stock": "E", "Preferred stock": "E", "Accumulated other comprehensive income": "E", "Stock dividend distributable": "E",
+  "Sales revenue": "R", "Interest revenue": "R", "Rent revenue": "R", "Investment income": "R", "Dividend revenue": "R", "Gain on sale of equipment": "R",
+  "Gain on extinguishment of debt": "R", "Foreign exchange gain": "R", "Unrealized holding gain": "R",
+  "Cost of goods sold": "X", "Income tax expense": "X", "Wage expense": "X", "Salaries expense": "X", "Rent expense": "X", "Insurance expense": "X",
+  "Warranty expense": "X", "Amortization expense": "X", "Loss on sale of equipment": "X", "Loss on extinguishment of debt": "X",
+  "Impairment loss": "X", "Foreign exchange loss": "X", "Unrealized holding loss": "X", "Litigation loss": "X", "Royalty expense": "X",
+  "Compensation expense": "X", "Supplies expense": "X", "Advertising expense": "X",
 };
 
 export const ALIASES: Record<string, string> = {
@@ -72,10 +89,12 @@ export const ALIASES: Record<string, string> = {
   "bad debt expense": "Credit loss expense", "allowance for doubtful accounts": "Allowance for credit losses",
   "allowance for expected credit losses": "Allowance for credit losses",
   "bond discount": "Discount on bonds payable", "discount on bonds": "Discount on bonds payable", discount: "Discount on bonds payable",
-  revenue: "Service revenue", "sales revenue": "Service revenue", sales: "Service revenue",
+  revenue: "Sales revenue", sales: "Sales revenue", "service revenue": "Service revenue", "wages expense": "Wage expense", "patent": "Patents",
   machine: "Equipment", machinery: "Equipment", "a/r": "Accounts receivable", ar: "Accounts receivable",
   "accum depreciation": "Accumulated depreciation", "accumulated depreciation - equipment": "Accumulated depreciation",
   cs: "Common stock", "common stock - par": "Common stock", bonds: "Bonds payable",
+  "income tax payable": "Income taxes payable", "taxes payable": "Income taxes payable", dta: "Deferred tax asset", dtl: "Deferred tax liability",
+  "tax expense": "Income tax expense", cogs: "Cost of goods sold", "rou asset": "Right-of-use asset", "aoci": "Accumulated other comprehensive income",
 };
 
 const toLines = (k: [string, number, number][]): JELine[] =>
@@ -104,9 +123,19 @@ function convert(q: RawEvent): HaldenEvent {
   return ev;
 }
 
-export const EVENTS: HaldenEvent[] = (raw as RawEvent[]).map(convert);
+const STATIC: HaldenEvent[] = (raw as RawEvent[]).map((q) => ({ ...convert(q), source: "casebook" as const }));
+const TPL = new Map<string, { t: Template; n: number }>(TEMPLATES.map((t, i) => [t.id, { t, n: STATIC.length + i + 1 }]));
+
+/** Every event, with template events shown at their first set of numbers. */
+export const EVENTS: HaldenEvent[] = [...STATIC, ...TEMPLATES.map((t) => instantiate(t, TPL.get(t.id)!.n, 0))];
 const BY_ID = new Map(EVENTS.map((e) => [e.id, e]));
 export const eventById = (id: string) => BY_ID.get(id);
+
+/** The event as the learner sees it on a given visit (new numbers for template events). */
+export function eventFor(id: string, visit: number): HaldenEvent | undefined {
+  const tp = TPL.get(id);
+  return tp ? instantiate(tp.t, tp.n, visit) : BY_ID.get(id);
+}
 
 /** Interleave chapters round-robin so topics mix on the Desk. */
 export const QUEUE: HaldenEvent[] = (() => {

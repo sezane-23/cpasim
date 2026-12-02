@@ -2,28 +2,40 @@
 
 import { useState } from "react";
 import { ACCOUNTS, CHAPTERS, KINDS, TYPES } from "@/lib/catalog";
-import { fmt } from "@/lib/books";
+import { balances, fmt } from "@/lib/books";
 import { gradeFields, gradeJE, gradeTreatment, readDraft, type DraftRow } from "@/lib/grade";
 import { useStore, type Mode } from "@/lib/store";
-import type { Grade, HaldenEvent, JELine, Treatment } from "@/lib/types";
+import type { Grade, HaldenEvent, JELine, PostedJE, Treatment } from "@/lib/types";
 
 const blankRows = (n = 3): DraftRow[] => Array.from({ length: n }, () => ({ a: "", dr: "", cr: "" }));
 
 type Feedback =
-  | { tone: "ok"; title: string }
+  | { tone: "ok"; title: string; body?: string }
   | { tone: "miss"; title: string; body: string; kindLabel: string }
   | { tone: "info"; title: string; body: string }
   | { tone: "shown"; title: string };
 
-export function EventPlayer({ ev, mode, onDone, onAttempt }: { ev: HaldenEvent; mode: Mode; onDone?: () => void; onAttempt?: () => void }) {
+interface Props {
+  ev: HaldenEvent;
+  mode: Mode;
+  /** Called right before the first result is recorded, so the parent can pin this presentation. */
+  onAttempt?: () => void;
+  onDone?: () => void;
+  doneLabel?: string;
+  /** Practice: grade and explain, but record nothing. */
+  practice?: boolean;
+}
+
+export function EventPlayer({ ev, mode, onAttempt, onDone, doneLabel = "Next", practice = false }: Props) {
   const store = useStore();
-  const record: typeof store.record = (...a) => { onAttempt?.(); store.record(...a); };
+  const record: typeof store.record = (...a) => { onAttempt?.(); if (!practice) store.record(...a); };
   const [rows, setRows] = useState<DraftRow[]>(blankRows(Math.max(3, ev.key?.length ?? 0)));
   const [vals, setVals] = useState<Record<string, string>>({});
   const [treat, setTreat] = useState<Treatment | null>(null);
   const [fb, setFb] = useState<Feedback | null>(null);
   const [locked, setLocked] = useState(false);
   const [missed, setMissed] = useState(false);
+  const [postedLines, setPostedLines] = useState<JELine[] | null>(null);
 
   const needsJE = ev.type === "entry" || (ev.type === "close" && treat === "adjust" && !!ev.key);
 
@@ -48,13 +60,18 @@ export function EventPlayer({ ev, mode, onDone, onAttempt }: { ev: HaldenEvent; 
 
     if ("incomplete" in g) return setFb({ tone: "info", title: "Not finished", body: g.incomplete });
     if (g.ok) {
-      // a first attempt only counts as clean if nothing was missed before it
-      if (!missed) record(ev, mode, true, undefined, lines);
-      else if (mode === "fix") record(ev, mode, true);
       setLocked(true);
-      if (missed && mode !== "fix")
-        return setFb({ tone: "info", title: "Right this time", body: "The finding stays open. Clear it from Findings once it's had a day to settle." });
-      return setFb({ tone: "ok", title: mode === "fix" ? "Finding cleared" : "Clean" });
+      if (!missed) {
+        record(ev, mode, true, undefined, lines);
+        if (lines && mode === "first" && !practice) setPostedLines(lines);
+      } else if (mode === "fix") record(ev, mode, true);
+      if (missed && mode !== "fix" && !practice)
+        return setFb({ tone: "info", title: "Right this time", body: "It's logged as a finding. It comes back tomorrow, and you clear it by getting it right again then." });
+      return setFb({
+        tone: "ok",
+        title: mode === "fix" ? "Fixed" : "Clean",
+        body: mode === "fix" ? "Finding closed. It comes back in 2 days to make sure it stuck." : mode === "review" ? "Still solid. The next return is further out." : undefined,
+      });
     }
     if (!missed) { record(ev, mode, false, g.kind); setMissed(true); }
     setFb({ tone: "miss", title: "Not quite", body: g.msg, kindLabel: KINDS[g.kind].label });
@@ -66,19 +83,18 @@ export function EventPlayer({ ev, mode, onDone, onAttempt }: { ev: HaldenEvent; 
     setFb({ tone: "shown", title: "Here's the answer" });
   }
 
-  const reveal = locked;
-
   return (
     <article className="card flex flex-col gap-5 bg-paper p-6">
       <div className="flex flex-wrap items-center gap-2">
         <span className="chip">{ev.id}</span>
         <span className="chip">{CHAPTERS[ev.chapter]}</span>
         <span className="chip">{TYPES[ev.type]}</span>
+        {ev.variable && <span className="chip" title="The numbers change each time this comes back">New numbers each visit</span>}
         {mode !== "first" && <span className="chip border-orange-soft text-orange-ink">{mode === "fix" ? "Fixing a finding" : "Review"}</span>}
       </div>
       <div>
         <h1 className="text-[24px] font-semibold leading-tight">{ev.title}</h1>
-        <p className="mt-3 max-w-[70ch] text-[15px] leading-relaxed text-muted">{ev.text}</p>
+        <p className="mt-3 max-w-[70ch] whitespace-pre-line text-[15px] leading-relaxed text-muted">{ev.text}</p>
       </div>
 
       {ev.type === "close" && (
@@ -96,27 +112,44 @@ export function EventPlayer({ ev, mode, onDone, onAttempt }: { ev: HaldenEvent; 
       {needsJE && <JEEditor rows={rows} setRows={setRows} disabled={locked} />}
 
       {!needsJE && ev.fields && (ev.type !== "close" || treat) && (
-        <div className="grid gap-3 sm:grid-cols-2">
-          {ev.fields.map((f) => (
-            <label key={f.k} className="flex flex-col gap-1.5">
-              <span className="text-[13px] font-medium">{f.label}</span>
-              <input className={`input ${f.text || f.date ? "" : "num"}`} disabled={locked} value={vals[f.k] ?? ""}
-                placeholder={f.date ? "e.g. Oct 25" : f.text ? "Type your answer" : "0"}
-                inputMode={f.text || f.date ? "text" : "decimal"}
-                onChange={(e) => setVals((v) => ({ ...v, [f.k]: e.target.value }))}
-                onKeyDown={(e) => e.key === "Enter" && !locked && submit()} />
-            </label>
-          ))}
+        <div className="grid gap-4 sm:grid-cols-2">
+          {ev.fields.map((f) =>
+            f.choices ? (
+              <fieldset key={f.k} className="flex flex-col gap-2 sm:col-span-2" disabled={locked}>
+                <legend className="mb-1 text-[13px] font-medium">{f.label}</legend>
+                {f.choices.map((c) => {
+                  const on = vals[f.k] === c.label;
+                  const showOk = locked && c.ok;
+                  return (
+                    <label key={c.label} className={`flex cursor-pointer items-start gap-3 rounded-xl border px-3 py-2.5 text-[14px] ${showOk ? "border-mint bg-mint/20" : on ? "border-ink bg-card" : "border-line2 hover:bg-card"}`}>
+                      <input type="radio" name={f.k} className="mt-1 accent-ink" checked={on} onChange={() => setVals((v) => ({ ...v, [f.k]: c.label }))} />
+                      <span>{c.label}</span>
+                    </label>
+                  );
+                })}
+              </fieldset>
+            ) : (
+              <label key={f.k} className="flex flex-col gap-1.5">
+                <span className="text-[13px] font-medium">{f.label}</span>
+                <input className={`input ${f.text || f.date ? "" : "num"}`} disabled={locked} value={vals[f.k] ?? ""}
+                  placeholder={f.date ? "e.g. Oct 25" : f.text ? "Type your answer" : "0"}
+                  inputMode={f.text || f.date ? "text" : "decimal"}
+                  onChange={(e) => setVals((v) => ({ ...v, [f.k]: e.target.value }))}
+                  onKeyDown={(e) => e.key === "Enter" && !locked && submit()} />
+              </label>
+            ),
+          )}
         </div>
       )}
 
-      {fb && <FeedbackBox fb={fb} />}
-      {reveal && <Answer ev={ev} />}
+      {fb && <FeedbackBox fb={fb} practice={practice} />}
+      {postedLines && <PostedPanel eid={ev.id} lines={postedLines} />}
+      {locked && <Answer ev={ev} />}
 
       <div className="flex flex-wrap gap-2">
         {!locked && <button className="btn" onClick={submit}>{needsJE ? "Post entry" : "Submit"}</button>}
         {!locked && <button className="btn btn-ghost" onClick={showMe}>Show me</button>}
-        {locked && onDone && <button className="btn" onClick={onDone}>Next</button>}
+        {locked && onDone && <button className="btn" onClick={onDone} autoFocus>{doneLabel}</button>}
       </div>
     </article>
   );
@@ -128,12 +161,12 @@ function JEEditor({ rows, setRows, disabled }: { rows: DraftRow[]; setRows: (r: 
     <div>
       <div className="eyebrow mb-2">Journal entry</div>
       <datalist id="accts">{Object.keys(ACCOUNTS).map((a) => <option key={a} value={a} />)}</datalist>
-      <div className="grid grid-cols-[1fr_120px_120px] gap-2 text-[12px] font-medium text-muted">
+      <div className="grid grid-cols-[1fr_110px_110px] gap-2 text-[12px] font-medium text-muted sm:grid-cols-[1fr_120px_120px]">
         <span>Account</span><span className="text-right">Debit</span><span className="text-right">Credit</span>
       </div>
       <div className="mt-1 flex flex-col gap-2">
         {rows.map((r, i) => (
-          <div key={i} className="grid grid-cols-[1fr_120px_120px] gap-2">
+          <div key={i} className="grid grid-cols-[1fr_110px_110px] gap-2 sm:grid-cols-[1fr_120px_120px]">
             <input className={`input ${r.cr && !r.dr ? "pl-8" : ""}`} list="accts" placeholder="Account" aria-label={`Line ${i + 1} account`} disabled={disabled} value={r.a} onChange={(e) => upd(i, "a", e.target.value)} />
             <input className="input num" inputMode="decimal" aria-label={`Line ${i + 1} debit`} disabled={disabled} value={r.dr} onChange={(e) => upd(i, "dr", e.target.value)} />
             <input className="input num" inputMode="decimal" aria-label={`Line ${i + 1} credit`} disabled={disabled} value={r.cr} onChange={(e) => upd(i, "cr", e.target.value)} />
@@ -145,7 +178,38 @@ function JEEditor({ rows, setRows, disabled }: { rows: DraftRow[]; setRows: (r: 
   );
 }
 
-function FeedbackBox({ fb }: { fb: Feedback }) {
+/** Shows the entry landing in the ledger: the JE number and each touched account's new balance. */
+function PostedPanel({ eid, lines }: { eid: string; lines: JELine[] }) {
+  const { s } = useStore();
+  const posted: PostedJE | undefined = [...s.je].reverse().find((j) => j.eid === eid);
+  const bal = balances(s.je);
+  const accts = [...new Set(lines.map((l) => l.a))];
+  return (
+    <div className="posted rounded-xl border border-line bg-card p-4">
+      <div className="flex items-center justify-between text-[13px]">
+        <span className="font-semibold">Posted to the general ledger{posted ? ` · ${posted.id}` : ""}</span>
+        <a href="/ledger" className="text-muted underline-offset-2 hover:text-ink hover:underline">Open ledger</a>
+      </div>
+      <div className="mt-3 grid gap-2 sm:grid-cols-2">
+        {accts.map((a, i) => {
+          const delta = lines.filter((l) => l.a === a).reduce((t, l) => t + (l.dr ?? 0) - (l.cr ?? 0), 0);
+          const b = bal[a] ?? 0;
+          return (
+            <div key={a} className="posted-row flex items-center justify-between rounded-lg bg-paper px-3 py-2 text-[13px]" style={{ animationDelay: `${120 + i * 90}ms` }}>
+              <span className="truncate">{a}</span>
+              <span className="flex items-baseline gap-2">
+                <span className={delta > 0 ? "text-mint-ink" : "text-orange-ink"}>{delta > 0 ? "Dr" : "Cr"} {fmt(Math.abs(delta))}</span>
+                <span className="num text-muted">bal {fmt(Math.abs(b))} {b >= 0 ? "Dr" : "Cr"}</span>
+              </span>
+            </div>
+          );
+        })}
+      </div>
+    </div>
+  );
+}
+
+function FeedbackBox({ fb, practice }: { fb: Feedback; practice: boolean }) {
   const style = fb.tone === "ok" ? "border-mint bg-mint/25" : fb.tone === "miss" ? "border-orange-soft bg-orange/10" : "border-line2 bg-card";
   return (
     <div role="status" className={`rounded-xl border p-4 ${style}`}>
@@ -153,8 +217,8 @@ function FeedbackBox({ fb }: { fb: Feedback }) {
         {fb.title}
         {fb.tone === "miss" && <span className="chip border-orange-soft text-orange-ink">{fb.kindLabel}</span>}
       </div>
-      {"body" in fb && <p className="mt-1 text-[14px] text-muted">{fb.body}</p>}
-      {fb.tone === "miss" && <p className="mt-2 text-[13px] text-muted">This is logged as an audit finding. Try again, or use Show me.</p>}
+      {"body" in fb && fb.body && <p className="mt-1 text-[14px] text-muted">{fb.body}</p>}
+      {fb.tone === "miss" && <p className="mt-2 text-[13px] text-muted">{practice ? "Try again, or use Show me." : "Logged as an audit finding. Try again, or use Show me."}</p>}
     </div>
   );
 }
@@ -176,7 +240,7 @@ function Answer({ ev }: { ev: HaldenEvent }) {
       {ev.fields && !ev.key && (
         <ul className="text-[14px]">
           {ev.fields.map((f) => (
-            <li key={f.k}><span className="text-muted">{f.label}: </span><strong>{f.text ? f.text[0] : f.date ? f.date : fmt(f.key ?? 0)}</strong></li>
+            <li key={f.k}><span className="text-muted">{f.label}: </span><strong>{f.choices ? f.choices.find((c) => c.ok)?.label : f.text ? f.text[0] : f.date ? f.date : fmt(f.key ?? 0)}</strong></li>
           ))}
         </ul>
       )}

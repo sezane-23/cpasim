@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { CHAPTERS, COMPANY, EVENTS, KINDS, QUEUE, TRAP_CATS } from "@/lib/catalog";
+import { CHAPTERS, COMPANY, EVENTS, KINDS, TRAP_CATS } from "@/lib/catalog";
+import { emptyDay, estMinutes, todaysTasks } from "@/lib/plan";
 import { useStore } from "@/lib/store";
 import type { ChapterKey } from "@/lib/types";
 
@@ -16,11 +17,12 @@ function Stat({ label, value, sub }: { label: string; value: string | number; su
 }
 
 export default function OverviewPage() {
-  const { s, openFindings, dueReviews } = useStore();
+  const { s, now, targets, openFindings, dueReviews } = useStore();
+  const left = todaysTasks(s, now, targets).length;
+  const doneToday = (() => { const d = s.daily[targets.day] ?? emptyDay(); return d.fresh + d.reviews + d.fixes; })();
   const answered = Object.keys(s.results).length;
   const clean = Object.values(s.results).filter((r) => r === "clean").length;
   const mastered = Object.values(s.cards).filter((c) => c.mastered).length;
-  const next = QUEUE.find((e) => !s.results[e.id]);
 
   const byCh = (Object.keys(CHAPTERS) as ChapterKey[]).map((c) => {
     const evs = EVENTS.filter((e) => e.chapter === c);
@@ -40,9 +42,15 @@ export default function OverviewPage() {
           <h1 className="mt-1 text-[30px] font-semibold leading-tight">{answered === 0 ? "Welcome to your first day, CFO." : "Back at the desk."}</h1>
           <p className="mt-1 max-w-[60ch] text-muted">Every event is a real transaction at Halden. Book it right and it posts to the ledger. Miss it and it becomes an audit finding that comes back until it sticks.</p>
         </div>
-        <div className="flex gap-2">
-          {openFindings.length + dueReviews.length > 0 && <Link href="/findings" className="btn btn-ghost">{openFindings.length + dueReviews.length} due in Findings</Link>}
-          {next && <Link href="/desk" className="btn">{answered ? "Continue" : "Start"}: {next.title}</Link>}
+        <div className="flex flex-col items-start gap-2 sm:items-end">
+          <div className="text-[14px] text-muted">
+            Today: {targets.fixes} to fix · {targets.reviews} reviews · {targets.fresh} new · about {estMinutes(targets.fixes, targets.reviews, targets.fresh)} min
+          </div>
+          {left > 0 ? (
+            <Link href="/desk" className="btn">{doneToday ? `Continue today's plan (${left} left)` : "Start today's plan"}</Link>
+          ) : (
+            <Link href="/desk" className="btn btn-ghost">Today&apos;s plan is done</Link>
+          )}
         </div>
       </section>
 

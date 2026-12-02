@@ -1,78 +1,72 @@
 "use client";
 
-import { useState } from "react";
-import { EventPlayer } from "@/components/EventPlayer";
-import { KINDS, eventById } from "@/lib/catalog";
+import Link from "next/link";
+import { CHAPTERS, KINDS, eventById } from "@/lib/catalog";
+import { dateKey } from "@/lib/plan";
 import { DAY, MASTERY_STREAK, REVIEW_INTERVALS } from "@/lib/schedule";
 import { useStore } from "@/lib/store";
 
-type Item = { key: string; eid: string; mode: "fix" | "review"; label: string; sub: string };
+const STAGES = ["Booked", "Reviewed once", "Reviewed twice", "Solid"] as const;
 
 export default function FindingsPage() {
   const { s, now, openFindings, dueReviews } = useStore();
-  const items: Item[] = [
-    ...openFindings.map((f) => ({ key: f.id, eid: f.eid, mode: "fix" as const, label: f.id, sub: KINDS[f.kind].label })),
-    ...dueReviews.map((eid) => ({ key: `R-${eid}`, eid, mode: "review" as const, label: "Review due", sub: `Return ${(s.cards[eid]?.step ?? 0) + 1} of ${REVIEW_INTERVALS.length}` })),
-  ];
-  const [sel, setSel] = useState<string | null>(null);
-  const [pinned, setPinned] = useState<Item | null>(null);
-  const active = pinned ?? items.find((i) => i.key === sel) ?? items[0];
-  const ev = active ? eventById(active.eid) : undefined;
-
-  const upcoming = Object.values(s.cards).filter((c) => !c.mastered && c.due > now && c.due < Number.MAX_SAFE_INTEGER).sort((a, b) => a.due - b.due);
-  const mastered = Object.values(s.cards).filter((c) => c.mastered).length;
+  const today = dateKey(now);
+  const cards = Object.values(s.cards);
+  const upcoming = cards.filter((c) => !c.mastered && c.due > now && c.due < Number.MAX_SAFE_INTEGER).sort((a, b) => a.due - b.due);
+  const mastered = cards.filter((c) => c.mastered).length;
   const closed = s.findings.filter((f) => f.closedAt).length;
+  const stageCount = STAGES.map((_, i) => cards.filter((c) => !c.mastered && Math.min(c.streak, 3) === i).length);
 
   return (
-    <div className="grid gap-4 lg:grid-cols-[300px_1fr]">
-      <section className="order-2 flex flex-col gap-4 lg:order-none">
-        <div className="card p-4">
-          <h2 className="text-[16px] font-semibold">Due now</h2>
-          {items.length === 0 && <p className="mt-2 text-[14px] text-muted">Nothing open. Clean books.</p>}
-          <ul className="mt-2 flex flex-col gap-1.5">
-            {items.map((i) => {
-              const e = eventById(i.eid);
-              return (
-                <li key={i.key}>
-                  <button onClick={() => { setPinned(null); setSel(i.key); }}
-                    className={`w-full rounded-xl border px-3 py-2.5 text-left ${active?.key === i.key ? "border-ink bg-paper" : "border-transparent hover:bg-paper"}`}>
-                    <div className="flex items-center justify-between text-[12px] text-muted">
-                      <span>{i.label}</span>
-                      <span className="h-2.5 w-2.5 rounded-full" style={{ background: i.mode === "fix" ? "var(--color-orange)" : "#111" }} />
-                    </div>
-                    <div className="mt-0.5 text-[14px] font-medium">{e?.title}</div>
-                    <div className="mt-1"><span className="chip">{i.sub}</span></div>
-                  </button>
-                </li>
-              );
-            })}
-          </ul>
+    <div className="flex flex-col gap-4">
+      <section className="card flex flex-wrap items-center justify-between gap-4 p-5">
+        <div>
+          <h1 className="text-[20px] font-semibold">Audit findings & reviews</h1>
+          <p className="text-[14px] text-muted">Everything here is served on the Desk as part of each day&apos;s plan.</p>
         </div>
-        <div className="card p-4 text-[14px]">
-          <h2 className="text-[16px] font-semibold">Review cycle</h2>
-          <dl className="mt-2 grid grid-cols-2 gap-y-1">
-            <dt className="text-muted">Findings closed</dt><dd className="num">{closed}</dd>
-            <dt className="text-muted">Mastered</dt><dd className="num">{mastered}</dd>
-            <dt className="text-muted">Scheduled</dt><dd className="num">{upcoming.length}</dd>
-          </dl>
-          {upcoming.length > 0 && (
-            <ul className="mt-3 flex flex-col gap-1 border-t border-line pt-3">
-              {upcoming.slice(0, 6).map((c) => (
-                <li key={c.eid} className="flex justify-between gap-2"><span className="truncate">{eventById(c.eid)?.title}</span><span className="shrink-0 text-muted">in {Math.ceil((c.due - now) / DAY)} d</span></li>
+        <Link href="/desk" className="btn">Go to today&apos;s plan</Link>
+      </section>
+
+      <section className="grid gap-4 md:grid-cols-5">
+        {STAGES.map((l, i) => (
+          <div key={l} className="card p-4"><div className="eyebrow">{l}</div><div className="mt-1 font-display text-[26px] font-semibold">{stageCount[i]}</div></div>
+        ))}
+        <div className="card border-mint p-4"><div className="eyebrow">Mastered</div><div className="mt-1 font-display text-[26px] font-semibold">{mastered}</div></div>
+      </section>
+
+      <div className="grid gap-4 lg:grid-cols-2">
+        <section className="card p-5">
+          <div className="flex items-baseline justify-between"><h2 className="text-[16px] font-semibold">Open findings</h2><span className="text-[13px] text-muted">{closed} closed so far</span></div>
+          {openFindings.length === 0 ? <p className="mt-2 text-[14px] text-muted">None open. Clean books.</p> : (
+            <ul className="mt-3 flex flex-col gap-2">
+              {openFindings.map((f) => {
+                const e = eventById(f.eid);
+                return (
+                  <li key={f.id} className="flex items-center justify-between gap-3 rounded-xl bg-paper px-3 py-2.5 text-[14px]">
+                    <div className="min-w-0"><div className="truncate font-medium">{e?.title}</div><div className="text-[12px] text-muted">{f.id} · {e && CHAPTERS[e.chapter]}</div></div>
+                    <div className="flex shrink-0 flex-col items-end gap-1">
+                      <span className="chip border-orange-soft text-orange-ink">{KINDS[f.kind].label}</span>
+                      <span className="text-[12px] text-muted">{dateKey(f.openedAt) === today ? "Fix tomorrow" : "Fix today"}</span>
+                    </div>
+                  </li>
+                );
+              })}
+            </ul>
+          )}
+        </section>
+
+        <section className="card p-5">
+          <div className="flex items-baseline justify-between"><h2 className="text-[16px] font-semibold">Review schedule</h2><span className="text-[13px] text-muted">{dueReviews.length} due now</span></div>
+          {upcoming.length === 0 && dueReviews.length === 0 ? <p className="mt-2 text-[14px] text-muted">Book events on the Desk and they&apos;ll come back here on schedule.</p> : (
+            <ul className="mt-3 flex flex-col gap-1.5 text-[14px]">
+              {upcoming.slice(0, 12).map((c) => (
+                <li key={c.eid} className="flex justify-between gap-2"><span className="truncate">{eventById(c.eid)?.title}</span><span className="shrink-0 text-muted">in {Math.max(1, Math.ceil((c.due - now) / DAY))} d · {STAGES[Math.min(c.streak, 3)]}</span></li>
               ))}
             </ul>
           )}
-          <p className="mt-3 text-[12px] text-muted">Returns at {REVIEW_INTERVALS.join(" / ")} days. A miss reopens it at 2 days. Mastered = {MASTERY_STREAK} clean in a row, one after 60+ days.</p>
-        </div>
-      </section>
-
-      {active && ev ? (
-        <EventPlayer key={active.key} ev={ev} mode={active.mode} onAttempt={() => setPinned(active)} onDone={() => { setPinned(null); setSel(null); }} />
-      ) : (
-        <div className="card grid place-items-center p-10 text-center">
-          <div><h2 className="text-[20px] font-semibold">No findings</h2><p className="mt-1 text-muted">Misses land here, and booked events come back here for review.</p></div>
-        </div>
-      )}
+          <p className="mt-4 text-[12px] text-muted">Returns at {REVIEW_INTERVALS.join(" / ")} days, with new numbers where the event allows. A miss reopens it as a finding, then it returns 2 days after it&apos;s fixed. Mastered = {MASTERY_STREAK} clean returns in a row, one after 60+ days.</p>
+        </section>
+      </div>
     </div>
   );
 }

@@ -45,6 +45,13 @@ function hitT(s: string, p: string): boolean {
 export function gradeFields(ev: HaldenEvent, vals: Record<string, string>): Grade {
   for (const f of ev.fields ?? []) {
     const raw = vals[f.k] ?? "";
+    if (f.choices) {
+      if (!raw) return { incomplete: `Pick an answer for “${f.label}”.` };
+      const c = f.choices.find((x) => x.label === raw);
+      if (!c) return { incomplete: `Pick an answer for “${f.label}”.` };
+      if (!c.ok) return { ok: false, kind: c.kind ?? "account", msg: c.msg ?? "Not that one." };
+      continue;
+    }
     if (f.date) {
       const d = parseDate(raw);
       if (!d) return { incomplete: `Type a date for “${f.label}”.` };

@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useMemo, useState } from "react";
 import { CHAPTERS, EVENTS, TYPES } from "@/lib/catalog";
 import { useStore } from "@/lib/store";
@@ -28,7 +29,7 @@ export default function BankPage() {
       <div className="flex flex-wrap items-end justify-between gap-3">
         <div>
           <h1 className="text-[20px] font-semibold">Question bank</h1>
-          <p className="text-[13px] text-muted">{EVENTS.length} Halden events. Becker-screened questions get converted into events in the next phase.</p>
+          <p className="text-[13px] text-muted">{EVENTS.length} Halden events. Click any one to practice it without affecting progress.</p>
         </div>
         <div className="flex flex-wrap gap-2">
           <input className="input w-48" placeholder="Search" value={q} onChange={(e) => setQ(e.target.value)} aria-label="Search events" />
@@ -51,7 +52,7 @@ export default function BankPage() {
               return (
                 <tr key={e.id} className="border-b border-line/60">
                   <td className="py-2 pr-3 text-muted">{e.id}</td>
-                  <td className="pr-3 font-medium">{e.title}</td>
+                  <td className="pr-3 font-medium"><Link className="hover:underline" href={`/practice/${e.id}`}>{e.title}</Link>{e.variable && <span className="ml-2 text-[12px] font-normal text-muted">new numbers</span>}</td>
                   <td className="pr-3 text-muted">{CHAPTERS[e.chapter]}</td>
                   <td className="pr-3"><span className="chip">{TYPES[e.type]}</span></td>
                   <td><span className={`chip ${st.cls}`}>{st.label}</span></td>

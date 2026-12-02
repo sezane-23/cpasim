@@ -14,7 +14,7 @@ export function balances(je: PostedJE[]): Record<string, number> {
   return b;
 }
 
-const ORDER = ["A", "XA", "L", "XL", "E", "R", "X", "C"] as const;
+const ORDER = ["A", "XA", "L", "XL", "E", "XE", "R", "X", "C"] as const;
 
 /** Trial balance rows ordered by statement class. */
 export function trialBalance(je: PostedJE[]) {
