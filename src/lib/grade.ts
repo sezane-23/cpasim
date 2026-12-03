@@ -73,9 +73,10 @@ export function gradeFields(ev: HaldenEvent, vals: Record<string, string>): Grad
     const key = f.key ?? 0;
     const tol = f.tol ?? 1;
     if (Math.abs(v - key) >= tol) {
-      for (const t of f.traps) if (t.v != null && Math.abs(v - t.v) < tol) return { ok: false, kind: t.kind, msg: t.msg };
+      const at = { got: v, want: [key] };
+      for (const t of f.traps) if (t.v != null && Math.abs(v - t.v) < tol) return { ok: false, kind: t.kind, msg: t.msg, ...at };
       if (key !== 0 && Math.abs(v + key) < tol) return { ok: false, kind: "flip", msg: `Sign is backwards on “${f.label}”.` };
-      return { ok: false, kind: "amount", msg: `“${f.label}” is off.` };
+      return { ok: false, kind: "amount", msg: `“${f.label}” is off.`, ...at };
     }
   }
   return { ok: true };
@@ -116,7 +117,8 @@ export function gradeJE(ev: HaldenEvent, lines: JELine[]): Grade {
   }
   const amts = lines.map((l) => l.dr ?? l.cr ?? 0);
   const trap = () => {
-    for (const t of ev.traps ?? []) if (amts.some((v) => eq(v, t.v))) return { ok: false as const, kind: t.kind, msg: t.msg };
+    const want = [...new Set((ev.key ?? []).map((l) => l.dr ?? l.cr ?? 0))];
+    for (const t of ev.traps ?? []) if (amts.some((v) => eq(v, t.v))) return { ok: false as const, kind: t.kind, msg: t.msg, got: t.v, want };
     return null;
   };
   if (sig(u) === sig(k)) {

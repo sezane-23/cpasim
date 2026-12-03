@@ -5,6 +5,8 @@ import { ACCOUNTS, CHAPTERS, KINDS, TYPES } from "@/lib/catalog";
 import { balances, fmt } from "@/lib/books";
 import { gradeFields, gradeJE, gradeTreatment, readDraft, type DraftRow } from "@/lib/grade";
 import { useStore, type Mode } from "@/lib/store";
+import { FixJunior, type FirstMiss } from "./FixJunior";
+import { MarkedText, ReplayBox, useReplay, type Miss } from "./TrapReplay";
 import type { Grade, HaldenEvent, JELine, PostedJE, Treatment } from "@/lib/types";
 
 const blankRows = (n = 3): DraftRow[] => Array.from({ length: n }, () => ({ a: "", dr: "", cr: "" }));
@@ -36,6 +38,9 @@ export function EventPlayer({ ev, mode, onAttempt, onDone, doneLabel = "Next", p
   const [locked, setLocked] = useState(false);
   const [missed, setMissed] = useState(false);
   const [postedLines, setPostedLines] = useState<JELine[] | null>(null);
+  const [miss, setMiss] = useState<Miss | null>(null);
+  const [firstMiss, setFirstMiss] = useState<FirstMiss | null>(null);
+  const replay = useReplay(ev, miss);
 
   const needsJE = ev.type === "entry" || (ev.type === "close" && treat === "adjust" && !!ev.key);
 
@@ -66,19 +71,31 @@ export function EventPlayer({ ev, mode, onAttempt, onDone, doneLabel = "Next", p
         if (lines && mode === "first" && !practice) setPostedLines(lines);
       } else if (mode === "fix") record(ev, mode, true);
       if (missed && mode !== "fix" && !practice)
-        return setFb({ tone: "info", title: "Right this time", body: "It's logged as a finding. It comes back tomorrow, and you clear it by getting it right again then." });
+        return setFb({ tone: "info", title: "Right this time", body: "It's logged as a finding. It comes back tomorrow, and you clear it by getting it right again then. First, explain the mistake to Priya below." });
+      if (missed && practice) return setFb({ tone: "info", title: "Right this time", body: "Now explain the mistake to Priya below." });
       return setFb({
         tone: "ok",
         title: mode === "fix" ? "Fixed" : "Clean",
         body: mode === "fix" ? "Finding closed. It comes back in 2 days to make sure it stuck." : mode === "review" ? "Still solid. The next return is further out." : undefined,
       });
     }
-    if (!missed) { record(ev, mode, false, g.kind); setMissed(true); }
+    if (!missed) {
+      record(ev, mode, false, g.kind);
+      setMissed(true);
+      const chose = ev.fields?.find((f) => f.choices && f.choices.find((c) => c.label === vals[f.k] && !c.ok));
+      const TL: Record<Treatment, string> = { adjust: "Adjust the statements", disclose: "Disclose only", none: "No action" };
+      setFirstMiss({
+        kind: g.kind, msg: g.msg, got: g.got, want: g.want,
+        pick: g.kind === "treatment" && treat ? TL[treat] : chose ? vals[chose.k] : undefined,
+        je: !!lines,
+      });
+    }
+    setMiss(g.got != null && g.want?.length ? { got: g.got, want: g.want } : null);
     setFb({ tone: "miss", title: "Not quite", body: g.msg, kindLabel: KINDS[g.kind].label });
   }
 
   function showMe() {
-    if (!missed) { record(ev, mode, false, "shown"); setMissed(true); }
+    if (!missed) { record(ev, mode, false, "shown"); setMissed(true); setFirstMiss({ kind: "shown", msg: null }); }
     setLocked(true);
     setFb({ tone: "shown", title: "Here's the answer" });
   }
@@ -94,7 +111,7 @@ export function EventPlayer({ ev, mode, onAttempt, onDone, doneLabel = "Next", p
       </div>
       <div>
         <h1 className="text-[24px] font-semibold leading-tight">{ev.title}</h1>
-        <p className="mt-3 max-w-[70ch] whitespace-pre-line text-[15px] leading-relaxed text-muted">{ev.text}</p>
+        <p className="mt-3 max-w-[70ch] whitespace-pre-line text-[15px] leading-relaxed text-muted">{replay ? <MarkedText text={ev.text} marks={replay.marks} reveal={locked} /> : ev.text}</p>
       </div>
 
       {ev.type === "close" && (
@@ -109,7 +126,7 @@ export function EventPlayer({ ev, mode, onAttempt, onDone, doneLabel = "Next", p
         </fieldset>
       )}
 
-      {needsJE && <JEEditor rows={rows} setRows={setRows} disabled={locked} />}
+      {needsJE && <JEEditor rows={rows} setRows={setRows} disabled={locked} options={ev.options ?? Object.keys(ACCOUNTS)} />}
 
       {!needsJE && ev.fields && (ev.type !== "close" || treat) && (
         <div className="grid gap-4 sm:grid-cols-2">
@@ -143,8 +160,10 @@ export function EventPlayer({ ev, mode, onAttempt, onDone, doneLabel = "Next", p
       )}
 
       {fb && <FeedbackBox fb={fb} practice={practice} />}
+      {replay && miss && <ReplayBox replay={replay} got={miss.got} reveal={locked} />}
       {postedLines && <PostedPanel eid={ev.id} lines={postedLines} />}
       {locked && <Answer ev={ev} />}
+      {locked && firstMiss && <FixJunior ev={ev} miss={firstMiss} />}
 
       <div className="flex flex-wrap gap-2">
         {!locked && <button className="btn" onClick={submit}>{needsJE ? "Post entry" : "Submit"}</button>}
@@ -155,19 +174,21 @@ export function EventPlayer({ ev, mode, onAttempt, onDone, doneLabel = "Next", p
   );
 }
 
-function JEEditor({ rows, setRows, disabled }: { rows: DraftRow[]; setRows: (r: DraftRow[]) => void; disabled: boolean }) {
+function JEEditor({ rows, setRows, disabled, options }: { rows: DraftRow[]; setRows: (r: DraftRow[]) => void; disabled: boolean; options: string[] }) {
   const upd = (i: number, k: keyof DraftRow, v: string) => setRows(rows.map((r, j) => (j === i ? { ...r, [k]: v } : r)));
   return (
     <div>
       <div className="eyebrow mb-2">Journal entry</div>
-      <datalist id="accts">{Object.keys(ACCOUNTS).map((a) => <option key={a} value={a} />)}</datalist>
       <div className="grid grid-cols-[1fr_110px_110px] gap-2 text-[12px] font-medium text-muted sm:grid-cols-[1fr_120px_120px]">
         <span>Account</span><span className="text-right">Debit</span><span className="text-right">Credit</span>
       </div>
       <div className="mt-1 flex flex-col gap-2">
         {rows.map((r, i) => (
           <div key={i} className="grid grid-cols-[1fr_110px_110px] gap-2 sm:grid-cols-[1fr_120px_120px]">
-            <input className={`input ${r.cr && !r.dr ? "pl-8" : ""}`} list="accts" placeholder="Account" aria-label={`Line ${i + 1} account`} disabled={disabled} value={r.a} onChange={(e) => upd(i, "a", e.target.value)} />
+            <select className={`input ${r.cr && !r.dr ? "pl-8" : ""} ${r.a ? "" : "text-faint"}`} aria-label={`Line ${i + 1} account`} disabled={disabled} value={r.a} onChange={(e) => upd(i, "a", e.target.value)}>
+              <option value="">Select account</option>
+              {options.map((a) => <option key={a} value={a}>{a}</option>)}
+            </select>
             <input className="input num" inputMode="decimal" aria-label={`Line ${i + 1} debit`} disabled={disabled} value={r.dr} onChange={(e) => upd(i, "dr", e.target.value)} />
             <input className="input num" inputMode="decimal" aria-label={`Line ${i + 1} credit`} disabled={disabled} value={r.cr} onChange={(e) => upd(i, "cr", e.target.value)} />
           </div>
@@ -245,7 +266,6 @@ function Answer({ ev }: { ev: HaldenEvent }) {
         </ul>
       )}
       <p className="text-[14px]"><span className="font-medium">Why: </span>{ev.why}</p>
-      <p className="rounded-lg bg-paper px-3 py-2 text-[14px]"><span className="font-medium">Add to your notes: </span>{ev.note}</p>
     </div>
   );
 }

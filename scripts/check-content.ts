@@ -1,6 +1,8 @@
+import { brief, judge, model } from "../src/lib/junior";
+import type { TrapKind } from "../src/lib/types";
 /* Sanity-check every bank template across many visits: run with `npm run check:content` */
 import { TEMPLATES } from "../src/content/bank";
-import { ACCOUNTS, CHAPTERS } from "../src/lib/catalog";
+import { ACCOUNTS, CHAPTERS, EVENTS, eventFor } from "../src/lib/catalog";
 import { canon, gradeFields, gradeJE } from "../src/lib/grade";
 import { instantiate } from "../src/lib/variants";
 
@@ -44,6 +46,36 @@ for (const t of TEMPLATES) {
     }
   }
 }
+// every journal entry offers a short, relevant account list that contains the answer
+for (const e0 of EVENTS) {
+  if (!e0.key) continue;
+  for (let visit = 0; visit < (e0.variable ? 10 : 1); visit++) {
+    const e = eventFor(e0.id, visit)!;
+    const opts = e.options ?? [];
+    if (opts.length < 5 || opts.length > 8) fail(e.id, `account list has ${opts.length} options (want 5–8): ${opts.join(", ")}`);
+    for (const lines of [e.key!, ...(e.alt ?? [])]) for (const l of lines) if (!opts.includes(l.a)) fail(e.id, `answer account missing from list: ${l.a}`);
+  }
+}
+
 const covered = new Set(TEMPLATES.flatMap((t) => t.src ?? []));
+// Fix the junior: the controller's version must pass its own check; vague replies must not.
+{
+  let briefs = 0, named = 0, vaguePass = 0;
+  const vague = "I think you need to look at the numbers again more carefully.";
+  for (const e0 of EVENTS) {
+    const e = eventFor(e0.id, 1)!;
+    const misses: [string | null, TrapKind][] = [[null, "shown"]];
+    for (const f of e.fields ?? []) { for (const t of f.traps) misses.push([t.msg, t.kind]); for (const c of f.choices ?? []) if (!c.ok) misses.push([c.msg ?? null, c.kind ?? "account"]); }
+    for (const t of e.traps ?? []) misses.push([t.msg, t.kind]);
+    for (const m of Object.values(e.wrongAcct ?? {})) misses.push([m, "account"]);
+    for (const [msg, kind] of misses) {
+      const b = brief(msg, kind, e.note, e.why);
+      briefs++; if (b.need.length) named++;
+      if (!judge(model(msg, e.note, e.why), b).ok) fail(e.id, `controller's version fails its own check (${msg ?? "shown"})`);
+      if (judge(vague, b).ok) vaguePass++;
+    }
+  }
+  console.log(`Fix the junior: ${briefs} mistakes, ${named} checked for a named idea, ${vaguePass} let a vague reply through`);
+}
 console.log(`${TEMPLATES.length} templates, ${covered.size} screened items covered, ${bad} problems`);
 process.exit(bad ? 1 : 0);

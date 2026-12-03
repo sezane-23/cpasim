@@ -80,6 +80,8 @@ export interface HaldenEvent {
   traps?: { v: number; kind: TrapKind; msg: string }[];
   wrongAcct?: Record<string, string>;
   treatment?: Treatment;
+  /** Accounts offered in the journal entry dropdown (key accounts + relevant near misses). */
+  options?: string[];
   /** True when the numbers regenerate on every visit. */
   variable?: boolean;
   /** Where the event came from: original casebook or the screened bank. */
@@ -88,7 +90,7 @@ export interface HaldenEvent {
 
 export type Grade =
   | { ok: true }
-  | { ok: false; kind: TrapKind; msg: string }
+  | { ok: false; kind: TrapKind; msg: string; /** the number the student entered, and what it should have been */ got?: number; want?: number[] }
   | { incomplete: string };
 
 /** A posted journal entry in Halden's books. */

@@ -1,5 +1,6 @@
 import raw from "@/content/events.json";
 import { TEMPLATES } from "@/content/bank";
+import { JE_EXTRAS } from "@/content/jeOptions";
 import { instantiate, type Template } from "./variants";
 import type { ChapterKey, EventType, HaldenEvent, JELine, RawEvent, TrapKind } from "./types";
 
@@ -123,18 +124,29 @@ function convert(q: RawEvent): HaldenEvent {
   return ev;
 }
 
-const STATIC: HaldenEvent[] = (raw as RawEvent[]).map((q) => ({ ...convert(q), source: "casebook" as const }));
+/** Attach the journal-entry account list: answer accounts, accepted alternatives, wrong-account traps and curated near misses. */
+function withOptions(ev: HaldenEvent): HaldenEvent {
+  if (!ev.key) return ev;
+  const set = new Set<string>();
+  for (const lines of [ev.key, ...(ev.alt ?? [])]) for (const l of lines) set.add(l.a);
+  for (const a of Object.keys(ev.wrongAcct ?? {})) set.add(a);
+  for (const a of JE_EXTRAS[ev.id] ?? []) set.add(a);
+  for (const a of set) if (!(a in ACCOUNTS)) ACCOUNTS[a] = "C";
+  return { ...ev, options: [...set].sort((x, y) => x.localeCompare(y)) };
+}
+
+const STATIC: HaldenEvent[] = (raw as RawEvent[]).map((q) => withOptions({ ...convert(q), source: "casebook" as const }));
 const TPL = new Map<string, { t: Template; n: number }>(TEMPLATES.map((t, i) => [t.id, { t, n: STATIC.length + i + 1 }]));
 
 /** Every event, with template events shown at their first set of numbers. */
-export const EVENTS: HaldenEvent[] = [...STATIC, ...TEMPLATES.map((t) => instantiate(t, TPL.get(t.id)!.n, 0))];
+export const EVENTS: HaldenEvent[] = [...STATIC, ...TEMPLATES.map((t) => withOptions(instantiate(t, TPL.get(t.id)!.n, 0)))];
 const BY_ID = new Map(EVENTS.map((e) => [e.id, e]));
 export const eventById = (id: string) => BY_ID.get(id);
 
 /** The event as the learner sees it on a given visit (new numbers for template events). */
 export function eventFor(id: string, visit: number): HaldenEvent | undefined {
   const tp = TPL.get(id);
-  return tp ? instantiate(tp.t, tp.n, visit) : BY_ID.get(id);
+  return tp ? withOptions(instantiate(tp.t, tp.n, visit)) : BY_ID.get(id);
 }
 
 /** Interleave chapters round-robin so topics mix on the Desk. */

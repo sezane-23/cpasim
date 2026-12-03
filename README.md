@@ -31,6 +31,12 @@ Each day gets a plan sized to the 30-minute goal: every fixable finding, up to 1
 
 After time away, reviews over the daily cap roll to the following days instead of piling up, and audit risk only counts reviews up to the cap, so a missed week doesn't max out the meter. A welcome-back note explains the spread.
 
+### After a miss
+
+- **Relevant accounts only.** Each journal entry's account dropdown lists 5 to 8 accounts: the ones in the answer plus close near-misses (`src/content/jeOptions.ts`), never the whole chart.
+- **Trap replay.** When you enter a wrong number, the app works out how you built it from the question's own figures (`src/lib/replay.ts`) and shows it, e.g. `$190,000 × 25% = $47,500`. The figure that misled you is struck through in the question. Once you get it right (or use Show me), the right path appears and the figure that matters is marked green. Paths are only shown when the units make sense and the right path matches the explanation; otherwise you just see your number.
+- **Fix the junior.** Priya Rao, a staff accountant, made the same mistake. You reply in one sentence and the reply is checked for the idea that fixes it (`src/lib/junior.ts`). If it's missing she pushes back ("Okay, but which tax rate should I use then?"). After three tries, or if you ask, the controller's version is shown.
+
 ### Content
 
 - `src/content/events.json`: the original 186 casebook events (fixed numbers).
@@ -61,7 +67,12 @@ src/
   lib/store.tsx           client state (localStorage for now), study timer, audit risk
   lib/books.ts            balances and trial balance
   components/AppShell.tsx header, nav
-  components/EventPlayer.tsx  the question screen (JE editor, fields, feedback, "Add to your notes")
+  lib/replay.ts           trap replay: rebuild a wrong number from the question's figures
+  lib/junior.ts           Fix the junior: ideas, Priya's follow-ups, reply check
+  content/jeOptions.ts    near-miss accounts for each journal entry dropdown
+  components/EventPlayer.tsx  the question screen (JE editor, fields, feedback)
+  components/TrapReplay.tsx   your path vs the right path, highlighted question text
+  components/FixJunior.tsx    the reply-to-Priya panel
   app/*                   routes
 ```
 
