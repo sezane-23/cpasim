@@ -58,6 +58,20 @@ for (const e0 of EVENTS) {
 }
 
 const covered = new Set(TEMPLATES.flatMap((t) => t.src ?? []));
+// Written answers: every one has readable options to fall back on, with exactly one right and each trap labeled.
+{
+  let n = 0;
+  for (const e of EVENTS) (e.fields ?? []).forEach((f) => {
+    if (!f.text) return;
+    n++;
+    if (!f.fallback) return fail(e.id, `written field "${f.label}" has no options`);
+    if (f.fallback.filter((c) => c.ok).length !== 1) fail(e.id, `"${f.label}" options need exactly one right answer`);
+    if (f.fallback.length < 2) fail(e.id, `"${f.label}" needs at least two options`);
+    if (new Set(f.fallback.map((c) => c.label)).size !== f.fallback.length) fail(e.id, `"${f.label}" has duplicate options`);
+    for (const t of f.traps) if (t.t && !f.fallback.some((c) => c.msg === t.msg)) fail(e.id, `trap "${t.t}" has no option label`);
+  });
+  console.log(`Written answers: ${n} fields, all with options`);
+}
 // Group: every dealing lands on an entity's books; Brightwater rewrites leave no stray "Halden" as the actor.
 {
   const by: Record<string, number> = {};

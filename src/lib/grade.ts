@@ -66,6 +66,7 @@ export function gradeFields(ev: HaldenEvent, vals: Record<string, string>): Grad
       if (!s) return { incomplete: `Type an answer for “${f.label}”.` };
       for (const t of f.traps) if (t.t && hitT(s, t.t)) return { ok: false, kind: t.kind, msg: t.msg };
       if (f.text.some((a) => hitT(s, a))) continue;
+      if (f.fallback) return { incomplete: `I couldn't match “${raw.trim()}” to an answer for “${f.label}”, so it doesn't count either way. Pick the one you meant.`, unmatched: f.k };
       return { ok: false, kind: "account", msg: `“${f.label}”: that's not it.` };
     }
     const v = num(raw);

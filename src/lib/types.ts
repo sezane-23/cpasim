@@ -60,6 +60,8 @@ export interface Field {
   text?: string[];
   date?: string;
   choices?: Choice[];
+  /** Written-answer fields: options to pick from when the typed answer can't be matched. */
+  fallback?: Choice[];
   tol?: number;
   traps: FieldTrap[];
 }
@@ -93,7 +95,7 @@ export interface HaldenEvent {
 export type Grade =
   | { ok: true }
   | { ok: false; kind: TrapKind; msg: string; /** the number the student entered, and what it should have been */ got?: number; want?: number[] }
-  | { incomplete: string };
+  | { incomplete: string; /** a written answer that couldn't be matched either way: offer choices instead of a miss */ unmatched?: string };
 
 /** A posted journal entry in Halden's books. */
 export interface PostedJE {

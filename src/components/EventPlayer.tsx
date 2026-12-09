@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import { ACCOUNTS, CHAPTERS, KINDS, TYPES } from "@/lib/catalog";
 import { balances, entOf, entriesFor, fmt } from "@/lib/books";
 import { gradeFields, gradeJE, gradeTreatment, readDraft, type DraftRow } from "@/lib/grade";
@@ -46,6 +46,14 @@ export function EventPlayer({ ev, mode, onAttempt, onDone, doneLabel = "Next", p
   const [firstMiss, setFirstMiss] = useState<FirstMiss | null>(null);
   const replay = useReplay(ev, miss);
 
+  // written-answer fields switched to options (after an unmatched answer, or on request)
+  const [picked, setPicked] = useState<Record<string, true>>({});
+  const view = useMemo<HaldenEvent>(
+    () => ({ ...ev, fields: ev.fields?.map((f) => (picked[f.k] && f.fallback ? { ...f, text: undefined, choices: f.fallback } : f)) }),
+    [ev, picked],
+  );
+  const toOptions = (k: string) => { setPicked((p) => ({ ...p, [k]: true })); setVals((v) => ({ ...v, [k]: "" })); };
+
   const needsJE = ev.type === "entry" || (ev.type === "close" && treat === "adjust" && !!ev.key);
 
   function submit() {
@@ -53,7 +61,7 @@ export function EventPlayer({ ev, mode, onAttempt, onDone, doneLabel = "Next", p
     let lines: JELine[] | undefined;
     if (ev.type === "close") {
       g = gradeTreatment(ev, treat);
-      if ("ok" in g && g.ok && ev.fields) g = gradeFields(ev, vals);
+      if ("ok" in g && g.ok && view.fields) g = gradeFields(view, vals);
     } else if (needsJE) {
       const r = readDraft(rows);
       if (r.bad.length) return setFb({ tone: "info", title: "Not ready to post", body: r.bad.join(" ") });
@@ -64,10 +72,13 @@ export function EventPlayer({ ev, mode, onAttempt, onDone, doneLabel = "Next", p
       lines = r.lines;
       g = gradeJE(ev, lines);
     } else {
-      g = gradeFields(ev, vals);
+      g = gradeFields(view, vals);
     }
 
-    if ("incomplete" in g) return setFb({ tone: "info", title: "Not finished", body: g.incomplete });
+    if ("incomplete" in g) {
+      if (g.unmatched) { toOptions(g.unmatched); return setFb({ tone: "info", title: "Didn't recognize that", body: g.incomplete }); }
+      return setFb({ tone: "info", title: "Not finished", body: g.incomplete });
+    }
     if (g.ok) {
       setLocked(true);
       if (!missed) {
@@ -86,7 +97,7 @@ export function EventPlayer({ ev, mode, onAttempt, onDone, doneLabel = "Next", p
     if (!missed) {
       record(ev, mode, false, g.kind);
       setMissed(true);
-      const chose = ev.fields?.find((f) => f.choices && f.choices.find((c) => c.label === vals[f.k] && !c.ok));
+      const chose = view.fields?.find((f) => f.choices && f.choices.find((c) => c.label === vals[f.k] && !c.ok));
       const TL: Record<Treatment, string> = { adjust: "Adjust the statements", disclose: "Disclose only", none: "No action" };
       setFirstMiss({
         kind: g.kind, msg: g.msg, got: g.got, want: g.want,
@@ -136,9 +147,9 @@ export function EventPlayer({ ev, mode, onAttempt, onDone, doneLabel = "Next", p
 
       {needsJE && <JEEditor rows={rows} setRows={setRows} disabled={locked} options={ev.options ?? Object.keys(ACCOUNTS)} />}
 
-      {!needsJE && ev.fields && (ev.type !== "close" || treat) && (
+      {!needsJE && view.fields && (ev.type !== "close" || treat) && (
         <div className="grid gap-4 sm:grid-cols-2">
-          {ev.fields.map((f) =>
+          {view.fields.map((f) =>
             f.choices ? (
               <fieldset key={f.k} className="flex flex-col gap-2 sm:col-span-2" disabled={locked}>
                 <legend className="mb-1 text-[13px] font-medium">{f.label}</legend>
@@ -161,6 +172,9 @@ export function EventPlayer({ ev, mode, onAttempt, onDone, doneLabel = "Next", p
                   inputMode={f.text || f.date ? "text" : "decimal"}
                   onChange={(e) => setVals((v) => ({ ...v, [f.k]: e.target.value }))}
                   onKeyDown={(e) => e.key === "Enter" && !locked && submit()} />
+                {f.text && f.fallback && !locked && (
+                  <button type="button" className="self-start text-[12px] text-muted underline underline-offset-2 hover:text-ink" onClick={() => toOptions(f.k)}>Not sure how to word it? Pick from options</button>
+                )}
               </label>
             ),
           )}
@@ -270,7 +284,7 @@ function Answer({ ev }: { ev: HaldenEvent }) {
       {ev.fields && !ev.key && (
         <ul className="text-[14px]">
           {ev.fields.map((f) => (
-            <li key={f.k}><span className="text-muted">{f.label}: </span><strong>{f.choices ? f.choices.find((c) => c.ok)?.label : f.text ? f.text[0] : f.date ? f.date : fmt(f.key ?? 0)}</strong></li>
+            <li key={f.k}><span className="text-muted">{f.label}: </span><strong>{f.choices ? f.choices.find((c) => c.ok)?.label : f.text ? (f.fallback?.find((c) => c.ok)?.label ?? f.text[0]) : f.date ? f.date : fmt(f.key ?? 0)}</strong></li>
           ))}
         </ul>
       )}

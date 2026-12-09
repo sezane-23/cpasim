@@ -2,8 +2,9 @@ import raw from "@/content/events.json";
 import { TEMPLATES } from "@/content/bank";
 import { JE_EXTRAS } from "@/content/jeOptions";
 import { placeInGroup } from "./entities";
+import { TEXT_CHOICES } from "@/content/textChoices";
 import { instantiate, type Template } from "./variants";
-import type { ChapterKey, EventType, HaldenEvent, JELine, RawEvent, TrapKind } from "./types";
+import type { ChapterKey, Choice, EventType, HaldenEvent, JELine, RawEvent, TrapKind } from "./types";
 
 export const COMPANY = "Halden Supply Co.";
 
@@ -138,7 +139,25 @@ function withOptions(ev: HaldenEvent): HaldenEvent {
 
 /** Final touches every dealing gets: its entity in the group, and the account list for its entry. */
 function finish(ev: HaldenEvent): HaldenEvent {
-  return withOptions(placeInGroup(ev));
+  return withFallback(withOptions(placeInGroup(ev)));
+}
+
+/** Written-answer fields get readable options, shuffled the same way every time. */
+function withFallback(ev: HaldenEvent): HaldenEvent {
+  if (!ev.fields?.some((f) => f.text)) return ev;
+  const fields = ev.fields.map((f, i) => {
+    const c = f.text && TEXT_CHOICES[`${ev.id}:${i}`];
+    if (!c) return f;
+    const opts: Choice[] = [
+      { label: c.ok, ok: true },
+      ...f.traps.filter((t) => t.t && c.x[t.t]).map((t) => ({ label: c.x[t.t!], kind: t.kind, msg: t.msg })),
+      ...(c.extra ?? []).map(([label, msg]) => ({ label, kind: "account" as TrapKind, msg })),
+    ];
+    let h = 0; for (const ch of ev.id + i) h = (h * 31 + ch.charCodeAt(0)) | 0;
+    const order = opts.map((o, k) => ({ o, r: Math.abs(Math.imul(h ^ (k + 1), 2654435761)) % 1000 })).sort((a, b) => a.r - b.r).map((x) => x.o);
+    return { ...f, fallback: order };
+  });
+  return { ...ev, fields };
 }
 
 const STATIC: HaldenEvent[] = (raw as RawEvent[]).map((q) => finish({ ...convert(q), source: "casebook" as const }));
