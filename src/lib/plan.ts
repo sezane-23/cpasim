@@ -23,9 +23,9 @@ export interface PlanTargets { day: string; fresh: number; reviews: number; fixe
 
 export interface Task { eid: string; mode: "first" | "fix" | "review" }
 
-/** Findings become fixable the day after they're opened. */
+/** Findings become fixable the day after they're opened. Blind spots (missed while sure) come first. */
 export const fixable = (s: SaveState, now: number) =>
-  s.findings.filter((f) => !f.closedAt && dateKey(f.openedAt) !== dateKey(now));
+  s.findings.filter((f) => !f.closedAt && dateKey(f.openedAt) !== dateKey(now)).sort((a, b) => Number(!!b.blind) - Number(!!a.blind));
 
 export function dueReviewIds(s: SaveState, now: number): string[] {
   const open = new Set(s.findings.filter((f) => !f.closedAt).map((f) => f.eid));

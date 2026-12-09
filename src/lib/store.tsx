@@ -1,7 +1,7 @@
 "use client";
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
-import { DAY, newCard, review } from "./schedule";
+import { DAY, newCard, newShakyCard, review, shaky } from "./schedule";
 import { REVIEW_CAP, dateKey, dueReviewIds, emptyDay, makeTargets, type PlanTargets } from "./plan";
 import type { Finding, HaldenEvent, JELine, PostedJE, SaveState, TrapKind } from "./types";
 
@@ -26,7 +26,8 @@ interface Store {
   s: SaveState;
   now: number;
   /** Log the outcome of one presentation of an event. */
-  record: (ev: HaldenEvent, mode: Mode, ok: boolean, kind?: TrapKind, lines?: JELine[]) => void;
+  /** `sure`: the confidence call made before answering (undefined for Show me). */
+  record: (ev: HaldenEvent, mode: Mode, ok: boolean, kind?: TrapKind, lines?: JELine[], sure?: boolean) => void;
   openFindings: Finding[];
   dueReviews: string[];
   auditRisk: number;
@@ -95,7 +96,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
     setS((p) => (p.targets?.day === today ? p : { ...p, targets: makeTargets(p, now) }));
   }, [ready, today, s.targets?.day, now]);
 
-  const record = useCallback<Store["record"]>((ev, mode, ok, kind, lines) => {
+  const record = useCallback<Store["record"]>((ev, mode, ok, kind, lines, sure) => {
     setS((p) => {
       const at = Date.now() + p.offsetDays * DAY;
       const day = dateKey(at);
@@ -105,6 +106,8 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       };
       const log = { ...(n.daily[day] ?? emptyDay()) };
       const open = n.findings.find((f) => f.eid === ev.id && !f.closedAt);
+      const guessed = ok && sure === false;
+      if (sure !== undefined) n.calls = [...(p.calls ?? []), { at, eid: ev.id, sure, ok }];
 
       if (!ok && kind && kind !== "shown") n.traps.push({ at, kind });
 
@@ -119,17 +122,17 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         } else {
           // missed again: it goes back in the drawer and comes up again tomorrow
           log.misses += 1;
-          if (open) n.findings = n.findings.map((f) => (f === open ? { ...f, openedAt: at, kind: kind ?? f.kind } : f));
+          if (open) n.findings = n.findings.map((f) => (f === open ? { ...f, openedAt: at, kind: kind ?? f.kind, blind: f.blind || !!sure } : f));
         }
       } else {
         n.visits[ev.id] = (n.visits[ev.id] ?? 0) + 1;
         if (mode === "first") {
           n.results[ev.id] = ok ? "clean" : "finding";
-          if (ok) n.cards[ev.id] = newCard(ev.id, at, true);
+          if (ok) n.cards[ev.id] = guessed ? newShakyCard(ev.id, at) : newCard(ev.id, at, true);
           log.fresh += 1;
         } else {
           const c = n.cards[ev.id];
-          if (ok && c) n.cards[ev.id] = review(c, at, true);
+          if (ok && c) n.cards[ev.id] = guessed ? shaky(c, at) : review(c, at, true);
           log.reviews += 1;
         }
         if (ok) log.clean += 1;
@@ -137,7 +140,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
           log.misses += 1;
           if (!open) {
             n.seq.af += 1;
-            n.findings.push({ id: `AF-${String(n.seq.af).padStart(3, "0")}`, eid: ev.id, kind: kind ?? "amount", openedAt: at });
+            n.findings.push({ id: `AF-${String(n.seq.af).padStart(3, "0")}`, eid: ev.id, kind: kind ?? "amount", openedAt: at, ...(sure ? { blind: true } : {}) });
           }
           // a miss pulls the card out of the cycle until the finding is fixed
           if (n.cards[ev.id]) n.cards[ev.id] = { ...n.cards[ev.id], due: Number.MAX_SAFE_INTEGER };

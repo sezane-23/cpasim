@@ -1,7 +1,8 @@
 "use client";
 
 import Link from "next/link";
-import { CHAPTERS, COMPANY, EVENTS, KINDS, TRAP_CATS } from "@/lib/catalog";
+import { CHAPTERS, COMPANY, EVENTS, KINDS, TRAP_CATS, eventById } from "@/lib/catalog";
+import { DAY } from "@/lib/schedule";
 import { emptyDay, estMinutes, todaysTasks } from "@/lib/plan";
 import { useStore } from "@/lib/store";
 import type { ChapterKey } from "@/lib/types";
@@ -30,6 +31,15 @@ export default function OverviewPage() {
     const miss = evs.filter((e) => s.results[e.id] === "finding").length;
     return { c, total: evs.length, done, miss };
   });
+
+  // confidence calls in the last 7 days
+  const calls = (s.calls ?? []).filter((c) => c.at > now - 7 * DAY);
+  const blind = calls.filter((c) => c.sure && !c.ok);
+  const lucky = calls.filter((c) => !c.sure && c.ok);
+  const sureCalls = calls.filter((c) => c.sure);
+  const blindCh: Record<string, number> = {};
+  for (const c of blind) { const ch = eventById(c.eid)?.chapter; if (ch) blindCh[ch] = (blindCh[ch] ?? 0) + 1; }
+  const topBlind = Object.entries(blindCh).sort((a, b) => b[1] - a[1])[0];
 
   const traps = TRAP_CATS.map(([cat, label]) => ({ label, n: s.traps.filter((t) => KINDS[t.kind].cat === cat).length }));
   const maxTrap = Math.max(1, ...traps.map((t) => t.n));
@@ -60,6 +70,15 @@ export default function OverviewPage() {
         <Stat label="Open findings" value={openFindings.length} sub={`${dueReviews.length} reviews due`} />
         <Stat label="Mastered" value={mastered} sub="3 clean returns incl. a 60+ day gap" />
       </section>
+
+      {calls.length > 0 && (
+        <section className="card flex flex-wrap items-center gap-x-8 gap-y-2 p-5 text-[14px]">
+          <h2 className="text-[16px] font-semibold">Confidence this week</h2>
+          <span><strong className="text-orange-ink">{blind.length}</strong> blind spot{blind.length === 1 ? "" : "s"}{topBlind ? `, mostly ${CHAPTERS[topBlind[0] as ChapterKey]}` : ""}</span>
+          <span><strong>{lucky.length}</strong> lucky guess{lucky.length === 1 ? "" : "es"}</span>
+          <span>Right when sure: <strong>{sureCalls.length ? `${Math.round((sureCalls.filter((c) => c.ok).length / sureCalls.length) * 100)}%` : "—"}</strong></span>
+        </section>
+      )}
 
       <section className="grid gap-4 lg:grid-cols-[1fr_340px]">
         <div className="card p-5">

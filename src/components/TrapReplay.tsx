@@ -72,7 +72,7 @@ function Line({ p, v, tone }: { p: Path; v: number; tone: "bad" | "good" }) {
 }
 
 /** Trap replay: your path vs the right path, built from the question's own figures. */
-export function ReplayBox({ replay, got, reveal }: { replay: Replay; got: number; reveal: boolean }) {
+export function ReplayBox({ replay, got, reveal, tapped }: { replay: Replay; got: number; reveal: boolean; tapped?: boolean }) {
   const { wrong, right } = replay;
   if (!wrong && !reveal) return null;
   const flipped = wrong && Math.sign(wrong.result) !== Math.sign(got);
@@ -80,6 +80,11 @@ export function ReplayBox({ replay, got, reveal }: { replay: Replay; got: number
   return (
     <section className="flex flex-col gap-2 rounded-xl border border-line bg-card p-4" aria-label="Trap replay">
       <div className="eyebrow">Trap replay</div>
+      {tapped !== undefined && (
+        <p className={`text-[14px] font-medium ${tapped ? "text-mint-ink" : "text-orange-ink"}`}>
+          {tapped ? "You found it. That's the part that pulled you off." : "Not that part. The struck-through words in the question are what pulled you off."}
+        </p>
+      )}
       {wrong ? (
         <>
           <p className="text-[14px]">Here&apos;s how you got <strong>{show(got, wrong)}</strong>{flipped ? ", with the sign flipped" : ""}:</p>
@@ -101,4 +106,41 @@ export function ReplayBox({ replay, got, reveal }: { replay: Replay; got: number
       )}
     </section>
   );
+}
+
+/** Split the question into tappable clauses. */
+function clauses(text: string): { start: number; end: number }[] {
+  // cut after punctuation followed by a space (so "$190,000" and "2.5" stay whole)
+  const out: { start: number; end: number }[] = [];
+  let start = 0;
+  for (let i = 0; i <= text.length; i++) {
+    const cut = i === text.length || (/[,;:.?!]/.test(text[i]) && (i + 1 === text.length || /\s/.test(text[i + 1])));
+    if (!cut) continue;
+    const end = Math.min(text.length, i + 1);
+    let s0 = start;
+    while (s0 < end && /\s/.test(text[s0])) s0++;
+    if (end > s0) out.push({ start: s0, end });
+    start = end;
+  }
+  return out;
+}
+
+/** Tap the trap: after a miss, find the words in the question that pulled you off. */
+export function TapTheTrap({ text, marks, onTap }: { text: string; marks: Mark[]; onTap: (hit: boolean) => void }) {
+  const bad = marks.filter((m) => m.tone === "bad");
+  const parts: React.ReactNode[] = [];
+  let at = 0;
+  clauses(text).forEach((c, i) => {
+    if (c.start > at) parts.push(text.slice(at, c.start));
+    const hit = bad.some((m) => m.start < c.end && m.end > c.start);
+    parts.push(
+      <button key={i} type="button" onClick={() => onTap(hit)}
+        className="inline rounded px-0.5 text-left text-ink underline decoration-line2 decoration-dotted underline-offset-4 hover:bg-orange/15 hover:decoration-orange">
+        {text.slice(c.start, c.end)}
+      </button>,
+    );
+    at = c.end;
+  });
+  parts.push(text.slice(at));
+  return <>{parts}</>;
 }

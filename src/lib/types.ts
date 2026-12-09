@@ -131,6 +131,8 @@ export interface Finding {
   kind: TrapKind;
   openedAt: number;
   closedAt?: number;
+  /** Missed while sure: a blind spot. */
+  blind?: boolean;
 }
 
 export interface SaveState {
@@ -150,6 +152,8 @@ export interface SaveState {
   /** Active study seconds by local date key (YYYY-MM-DD). */
   seconds: Record<string, number>;
   seq: { je: number; af: number };
+  /** Confidence calls: was the student sure, and were they right. */
+  calls?: { at: number; eid: string; sure: boolean; ok: boolean }[];
   /** learn = paced from scratch; all = everything open, served as a business inbox. Missing = all. */
   mode?: "learn" | "all";
 }

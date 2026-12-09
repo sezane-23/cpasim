@@ -140,7 +140,7 @@ function Inbox({ tasks, onOpen }: { tasks: Task[]; onOpen: (t: Task) => void }) 
                   </span>
                   <span className={`block truncate text-[14px] ${r.done ? "" : "text-ink"}`}>{r.mode === "first" ? subjectOf(e) : e.title}</span>
                 </span>
-                <span className={`chip shrink-0 ${(r.mode === "fix" && !r.done) || flagged ? "border-orange-soft text-orange-ink" : ""}`}>{flagged ? "Finding" : r.done ? "Done" : TAG[r.mode]}</span>
+                <span className={`chip shrink-0 ${(r.mode === "fix" && !r.done) || flagged ? "border-orange-soft text-orange-ink" : ""}`}>{flagged ? "Finding" : r.done ? "Done" : r.mode === "fix" && s.findings.some((f) => f.eid === r.eid && !f.closedAt && f.blind) ? "Blind spot" : TAG[r.mode]}</span>
               </button>
             </li>
           );

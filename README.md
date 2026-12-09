@@ -60,11 +60,12 @@ After time away, reviews over the daily cap roll to the following days instead o
 
 - **Relevant accounts only.** Each journal entry's account dropdown lists 5 to 8 accounts: the ones in the answer plus close near-misses (`src/content/jeOptions.ts`), never the whole chart.
 - **Trap replay.** When you enter a wrong number, the app works out how you built it from the question's own figures (`src/lib/replay.ts`) and shows it, e.g. `$190,000 × 25% = $47,500`. The figure that misled you is struck through in the question. Once you get it right (or use Show me), the right path appears and the figure that matters is marked green. Paths are only shown when the units make sense and the right path matches the explanation; otherwise you just see your number.
-- **Fix the junior.** Priya Rao, a staff accountant, made the same mistake. You reply in one sentence and the reply is checked for the idea that fixes it (`src/lib/junior.ts`). If it's missing she pushes back ("Okay, but which tax rate should I use then?"). After three tries, or if you ask, the controller's version is shown.
+- **Confidence call.** Before answering you tap Sure or Guessing. Wrong while sure is a blind spot: flagged, and first in line among fixes. Right while guessing is shaky: it comes back in 3 days and doesn't advance the review cycle. The Overview shows the week's blind spots, lucky guesses, and how often you're right when sure.
+- **Tap the trap.** After a wrong number, when the app can tell which words misled you, you tap that part of the question before the explanation opens.
 
 ### Multiple choice
 
-Everything except journal entries is multiple choice, as on the exam (`src/lib/mc.ts`). Number questions offer the right answer, the authored traps, and distractors built from the question's own figures, usually 4 options. Written answers use the readable options in `src/content/textChoices.ts`. Picking a trap still triggers trap replay and Fix the junior. Journal entries keep the account dropdowns.
+Everything except journal entries is multiple choice, as on the exam (`src/lib/mc.ts`). Number questions offer the right answer, the authored traps, and distractors built from the question's own figures, usually 4 options. Written answers use the readable options in `src/content/textChoices.ts`. Picking a trap still triggers trap replay. One attempt per question: a wrong answer locks it and opens the explanation. Journal entries keep the account dropdowns.
 
 ### Content
 
@@ -98,11 +99,9 @@ src/
   lib/entities.ts         the Halden group, which books each dealing lands on, inbox sender and subject
   components/AppShell.tsx header, nav
   lib/replay.ts           trap replay: rebuild a wrong number from the question's figures
-  lib/junior.ts           Fix the junior: ideas, Priya's follow-ups, reply check
   content/jeOptions.ts    near-miss accounts for each journal entry dropdown
   components/EventPlayer.tsx  the question screen (JE editor, fields, feedback)
   components/TrapReplay.tsx   your path vs the right path, highlighted question text
-  components/FixJunior.tsx    the reply-to-Priya panel
   app/*                   routes
 ```
 

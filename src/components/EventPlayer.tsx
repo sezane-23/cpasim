@@ -7,15 +7,14 @@ import { gradeFields, gradeJE, gradeTreatment, readDraft, type DraftRow } from "
 import { useStore, type Mode } from "@/lib/store";
 import { ENTITIES, senderOf } from "@/lib/entities";
 import { rightPath, wrongPath } from "@/lib/replay";
-import { FixJunior, type FirstMiss } from "./FixJunior";
-import { MarkedText, ReplayBox, useReplay, type Miss } from "./TrapReplay";
+import { MarkedText, ReplayBox, TapTheTrap, useReplay, type Miss } from "./TrapReplay";
 import type { Choice, Field, Grade, HaldenEvent, JELine, PostedJE, Treatment } from "@/lib/types";
 
 const blankRows = (n = 3): DraftRow[] => Array.from({ length: n }, () => ({ a: "", dr: "", cr: "" }));
 
 type Feedback =
   | { tone: "ok"; title: string; body?: string }
-  | { tone: "miss"; title: string; body: string; kindLabel: string }
+  | { tone: "miss"; title: string; body: string; kindLabel: string; blind?: boolean }
   | { tone: "info"; title: string; body: string }
   | { tone: "shown"; title: string };
 
@@ -44,8 +43,12 @@ export function EventPlayer({ ev, mode, onAttempt, onDone, doneLabel = "Next", p
   const [postedLines, setPostedLines] = useState<JELine[] | null>(null);
   const [miss, setMiss] = useState<Miss | null>(null);
   const ent = ev.entity ? ENTITIES[ev.entity] : null;
-  const [firstMiss, setFirstMiss] = useState<FirstMiss | null>(null);
+  // confidence call made before answering; and the tap-the-trap step after a miss
+  const [sure, setSure] = useState<boolean | null>(null);
+  const [tap, setTap] = useState<boolean | null>(null);
   const replay = useReplay(ev, miss);
+  // after a miss, if we know which words misled, the student finds them before seeing the explanation
+  const tapPending = locked && !!replay && !replay.partial && replay.marks.some((m) => m.tone === "bad") && tap === null;
 
   // written-answer fields switched to options (after an unmatched answer, or on request)
   const [picked, setPicked] = useState<Record<string, true>>({});
@@ -58,6 +61,7 @@ export function EventPlayer({ ev, mode, onAttempt, onDone, doneLabel = "Next", p
   const needsJE = ev.type === "entry" || (ev.type === "close" && treat === "adjust" && !!ev.key);
 
   function submit() {
+    if (sure === null) return setFb({ tone: "info", title: "Call it first", body: "Before you answer: are you sure, or guessing?" });
     let g: Grade;
     let lines: JELine[] | undefined;
     if (ev.type === "close") {
@@ -82,37 +86,27 @@ export function EventPlayer({ ev, mode, onAttempt, onDone, doneLabel = "Next", p
     }
     if (g.ok) {
       setLocked(true);
-      if (!missed) {
-        record(ev, mode, true, undefined, lines);
-        if (lines && mode === "first" && !practice) setPostedLines(lines);
-      } else if (mode === "fix") record(ev, mode, true);
-      if (missed && mode !== "fix" && !practice)
-        return setFb({ tone: "info", title: "Right this time", body: "It's logged as a finding. It comes back tomorrow, and you clear it by getting it right again then. First, explain the mistake to Priya below." });
-      if (missed && practice) return setFb({ tone: "info", title: "Right this time", body: "Now explain the mistake to Priya below." });
+      record(ev, mode, true, undefined, lines, sure);
+      if (lines && mode === "first" && !practice) setPostedLines(lines);
+      if (!sure) return setFb({
+        tone: "info", title: "Right, but a guess",
+        body: mode === "fix" ? "Finding closed. It comes back in 2 days to check it wasn't luck." : "Counted as shaky, not clean: it comes back in 3 days instead of moving out to the next interval.",
+      });
       return setFb({
         tone: "ok",
         title: mode === "fix" ? "Fixed" : "Clean",
         body: mode === "fix" ? "Finding closed. It comes back in 2 days to make sure it stuck." : mode === "review" ? "Still solid. The next return is further out." : undefined,
       });
     }
-    if (!missed) {
-      record(ev, mode, false, g.kind);
-      setMissed(true);
-      const chose = view.fields?.find((f) => f.choices && f.choices.find((c) => c.label === vals[f.k] && !c.ok));
-      const TL: Record<Treatment, string> = { adjust: "Adjust the statements", disclose: "Disclose only", none: "No action" };
-      setFirstMiss({
-        kind: g.kind, msg: g.msg, got: g.got, want: g.want,
-        pick: g.kind === "treatment" && treat ? TL[treat] : chose ? vals[chose.k] : undefined,
-        je: !!lines,
-      });
-    }
+    record(ev, mode, false, g.kind, undefined, sure);
+    setMissed(true);
     setMiss(g.got != null && g.want?.length ? { got: g.got, want: g.want } : null);
     setLocked(true); // one attempt, like the exam: once it's wrong, it's wrong
-    setFb({ tone: "miss", title: "Wrong", body: g.msg, kindLabel: KINDS[g.kind].label });
+    setFb({ tone: "miss", title: sure ? "Wrong, and you were sure: blind spot" : "Wrong", body: g.msg, kindLabel: KINDS[g.kind].label, blind: !!sure });
   }
 
   function showMe() {
-    if (!missed) { record(ev, mode, false, "shown"); setMissed(true); setFirstMiss({ kind: "shown", msg: null }); }
+    if (!missed) { record(ev, mode, false, "shown"); setMissed(true); }
     setLocked(true);
     setFb({ tone: "shown", title: "Here's the answer" });
   }
@@ -132,7 +126,7 @@ export function EventPlayer({ ev, mode, onAttempt, onDone, doneLabel = "Next", p
         {inbox && !locked
           ? <h1 className="text-[20px] font-semibold leading-tight">{mode === "fix" ? "The auditors sent this one back" : mode === "review" ? "Follow-up" : "New dealing"}</h1>
           : <h1 className="text-[24px] font-semibold leading-tight">{ev.title}</h1>}
-        <p className="mt-3 max-w-[70ch] whitespace-pre-line text-[15px] leading-relaxed text-muted">{replay ? <MarkedText text={ev.text} marks={replay.marks} reveal={locked} /> : ev.text}</p>
+        <p className="mt-3 max-w-[70ch] whitespace-pre-line text-[15px] leading-relaxed text-muted">{tapPending ? <TapTheTrap text={ev.text} marks={replay!.marks} onTap={setTap} /> : replay ? <MarkedText text={ev.text} marks={replay.marks} reveal={locked} /> : ev.text}</p>
       </div>
 
       {ev.type === "close" && (
@@ -184,15 +178,28 @@ export function EventPlayer({ ev, mode, onAttempt, onDone, doneLabel = "Next", p
       )}
 
       {fb && <FeedbackBox fb={fb} practice={practice} />}
-      {replay && miss && <ReplayBox replay={replay} got={miss.got} reveal={locked} />}
+      {tapPending && (
+        <div role="status" className="rounded-xl border border-ink/20 bg-card p-4">
+          <div className="font-semibold">Tap the trap</div>
+          <p className="mt-1 text-[14px] text-muted">Which part of the question pulled you off? Tap it above. The explanation opens after.</p>
+        </div>
+      )}
+      {!tapPending && replay && miss && <ReplayBox replay={replay} got={miss.got} reveal={locked} tapped={tap ?? undefined} />}
       {postedLines && <PostedPanel eid={ev.id} lines={postedLines} />}
-      {locked && <Answer ev={view} vals={vals} />}
-      {locked && firstMiss && <FixJunior ev={ev} miss={firstMiss} />}
+      {locked && !tapPending && <Answer ev={view} vals={vals} />}
 
       <div className="flex flex-wrap gap-2">
+        {!locked && (
+          <div className="flex items-center gap-1 rounded-full border border-line2 p-1" role="radiogroup" aria-label="How sure are you?">
+            {([[true, "Sure"], [false, "Guessing"]] as const).map(([v, l]) => (
+              <button key={l} role="radio" aria-checked={sure === v} onClick={() => setSure(v)}
+                className={`rounded-full px-3 py-1.5 text-[14px] font-medium ${sure === v ? "bg-ink text-white" : "text-muted hover:text-ink"}`}>{l}</button>
+            ))}
+          </div>
+        )}
         {!locked && <button className="btn" onClick={submit}>{needsJE ? "Post entry" : "Submit"}</button>}
         {!locked && <button className="btn btn-ghost" onClick={showMe}>Show me</button>}
-        {locked && onDone && <button className="btn" onClick={onDone} autoFocus>{doneLabel}</button>}
+        {locked && !tapPending && onDone && <button className="btn" onClick={onDone} autoFocus>{doneLabel}</button>}
       </div>
     </article>
   );
@@ -264,7 +271,7 @@ function FeedbackBox({ fb, practice }: { fb: Feedback; practice: boolean }) {
         {fb.tone === "miss" && <span className="chip border-orange-soft text-orange-ink">{fb.kindLabel}</span>}
       </div>
       {"body" in fb && fb.body && <p className="mt-1 text-[14px] text-muted">{fb.body}</p>}
-      {fb.tone === "miss" && <p className="mt-2 text-[13px] text-muted">{practice ? "Practice only: nothing is recorded." : "Logged as an audit finding. It comes back on a later day, with new numbers where the question has them."}</p>}
+      {fb.tone === "miss" && <p className="mt-2 text-[13px] text-muted">{practice ? "Practice only: nothing is recorded." : fb.blind ? "You were sure, so this is the most useful kind of miss. It's flagged as a blind spot and comes first among tomorrow's fixes." : "Logged as an audit finding. It comes back on a later day, with new numbers where the question has them."}</p>}
     </div>
   );
 }

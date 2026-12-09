@@ -34,3 +34,12 @@ export function review(card: ReviewCard, at: number, clean: boolean): ReviewCard
 }
 
 export const isDue = (c: ReviewCard, now: number) => !c.mastered && c.due <= now;
+
+/** A right answer that was a guess: it doesn't advance the cycle or the mastery streak, and comes back soon. */
+export const SHAKY_DAYS = 3;
+export function shaky(card: ReviewCard, at: number): ReviewCard {
+  return { ...card, lastSeen: at, due: at + SHAKY_DAYS * DAY };
+}
+export function newShakyCard(eid: string, at: number): ReviewCard {
+  return { eid, step: 0, streak: 0, longestGap: 0, lastSeen: at, mastered: false, due: at + SHAKY_DAYS * DAY };
+}

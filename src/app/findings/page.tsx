@@ -45,7 +45,10 @@ export default function FindingsPage() {
                   <li key={f.id} className="flex items-center justify-between gap-3 rounded-xl bg-paper px-3 py-2.5 text-[14px]">
                     <div className="min-w-0"><div className="truncate font-medium">{e?.title}</div><div className="text-[12px] text-muted">{f.id} · {e && CHAPTERS[e.chapter]}</div></div>
                     <div className="flex shrink-0 flex-col items-end gap-1">
-                      <span className="chip border-orange-soft text-orange-ink">{KINDS[f.kind].label}</span>
+                      <span className="flex gap-1">
+                        {f.blind && <span className="chip border-ink bg-ink text-white" title="Missed while sure">Blind spot</span>}
+                        <span className="chip border-orange-soft text-orange-ink">{KINDS[f.kind].label}</span>
+                      </span>
                       <span className="text-[12px] text-muted">{dateKey(f.openedAt) === today ? "Fix tomorrow" : "Fix today"}</span>
                     </div>
                   </li>
