@@ -6,9 +6,10 @@ import { balances, entOf, entriesFor, fmt } from "@/lib/books";
 import { gradeFields, gradeJE, gradeTreatment, readDraft, type DraftRow } from "@/lib/grade";
 import { useStore, type Mode } from "@/lib/store";
 import { ENTITIES, senderOf } from "@/lib/entities";
+import { rightPath, wrongPath } from "@/lib/replay";
 import { FixJunior, type FirstMiss } from "./FixJunior";
 import { MarkedText, ReplayBox, useReplay, type Miss } from "./TrapReplay";
-import type { Grade, HaldenEvent, JELine, PostedJE, Treatment } from "@/lib/types";
+import type { Choice, Field, Grade, HaldenEvent, JELine, PostedJE, Treatment } from "@/lib/types";
 
 const blankRows = (n = 3): DraftRow[] => Array.from({ length: n }, () => ({ a: "", dr: "", cr: "" }));
 
@@ -106,7 +107,8 @@ export function EventPlayer({ ev, mode, onAttempt, onDone, doneLabel = "Next", p
       });
     }
     setMiss(g.got != null && g.want?.length ? { got: g.got, want: g.want } : null);
-    setFb({ tone: "miss", title: "Not quite", body: g.msg, kindLabel: KINDS[g.kind].label });
+    setLocked(true); // one attempt, like the exam: once it's wrong, it's wrong
+    setFb({ tone: "miss", title: "Wrong", body: g.msg, kindLabel: KINDS[g.kind].label });
   }
 
   function showMe() {
@@ -184,7 +186,7 @@ export function EventPlayer({ ev, mode, onAttempt, onDone, doneLabel = "Next", p
       {fb && <FeedbackBox fb={fb} practice={practice} />}
       {replay && miss && <ReplayBox replay={replay} got={miss.got} reveal={locked} />}
       {postedLines && <PostedPanel eid={ev.id} lines={postedLines} />}
-      {locked && <Answer ev={ev} />}
+      {locked && <Answer ev={view} vals={vals} />}
       {locked && firstMiss && <FixJunior ev={ev} miss={firstMiss} />}
 
       <div className="flex flex-wrap gap-2">
@@ -262,33 +264,75 @@ function FeedbackBox({ fb, practice }: { fb: Feedback; practice: boolean }) {
         {fb.tone === "miss" && <span className="chip border-orange-soft text-orange-ink">{fb.kindLabel}</span>}
       </div>
       {"body" in fb && fb.body && <p className="mt-1 text-[14px] text-muted">{fb.body}</p>}
-      {fb.tone === "miss" && <p className="mt-2 text-[13px] text-muted">{practice ? "Try again, or use Show me." : "Logged as an audit finding. Try again, or use Show me."}</p>}
+      {fb.tone === "miss" && <p className="mt-2 text-[13px] text-muted">{practice ? "Practice only: nothing is recorded." : "Logged as an audit finding. It comes back on a later day, with new numbers where the question has them."}</p>}
     </div>
   );
 }
 
-function Answer({ ev }: { ev: HaldenEvent }) {
+/** Split a worked answer into steps: one per sentence or clause. */
+function steps(why: string): string[] {
+  return why.split(/(?<=[.;])\s+(?=[A-Z$(0-9])/).map((x) => x.trim()).filter(Boolean);
+}
+
+/** Why a wrong number is wrong: the authored reason, or how that number is built from the facts. */
+function whyWrong(ev: HaldenEvent, c: Choice, f: Field): string {
+  if (c.msg && !/is off\.$/.test(c.msg) && c.msg !== "Not that one." && c.msg !== "Not that date.") return c.msg;
+  if (c.v != null && f.key != null) {
+    const p = wrongPath(ev.text, c.v, rightPath(ev.text, ev.why, f.key));
+    if (p) return p.used.length === 1 ? `That's the ${p.parts[0]} from the question, used as is.` : `That comes from ${p.parts.join(" ")}, which isn't the right calculation.`;
+  }
+  return "Doesn't follow from the facts given.";
+}
+
+function Answer({ ev, vals }: { ev: HaldenEvent; vals: Record<string, string> }) {
+  const st = steps(ev.why);
   return (
-    <div className="flex flex-col gap-3 rounded-xl border border-line bg-card p-4">
+    <div className="flex flex-col gap-4 rounded-xl border border-line bg-card p-4">
       {ev.key && (
-        <table className="w-full max-w-xl text-[14px]">
-          <thead><tr className="text-[12px] text-muted"><th className="text-left font-medium">Account</th><th className="num font-medium">Debit</th><th className="num font-medium">Credit</th></tr></thead>
-          <tbody>
-            {ev.key.map((l, i) => (
-              <tr key={i}><td className={l.cr ? "pl-6" : ""}>{l.a}</td><td className="num">{l.dr ? fmt(l.dr) : ""}</td><td className="num">{l.cr ? fmt(l.cr) : ""}</td></tr>
-            ))}
-          </tbody>
-        </table>
+        <div>
+          <div className="eyebrow mb-2">The correct entry</div>
+          <table className="w-full max-w-xl text-[14px]">
+            <thead><tr className="text-[12px] text-muted"><th className="text-left font-medium">Account</th><th className="num font-medium">Debit</th><th className="num font-medium">Credit</th></tr></thead>
+            <tbody>
+              {ev.key.map((l, i) => (
+                <tr key={i}><td className={l.cr ? "pl-6" : ""}>{l.a}</td><td className="num">{l.dr ? fmt(l.dr) : ""}</td><td className="num">{l.cr ? fmt(l.cr) : ""}</td></tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
       )}
       {ev.treatment && <div className="text-[14px]"><span className="text-muted">Treatment: </span>{ev.treatment === "adjust" ? "Adjust" : ev.treatment === "disclose" ? "Disclose only" : "No action"}</div>}
-      {ev.fields && !ev.key && (
-        <ul className="text-[14px]">
-          {ev.fields.map((f) => (
-            <li key={f.k}><span className="text-muted">{f.label}: </span><strong>{f.choices ? f.choices.find((c) => c.ok)?.label : f.text ? (f.fallback?.find((c) => c.ok)?.label ?? f.text[0]) : f.date ? f.date : fmt(f.key ?? 0)}</strong></li>
-          ))}
-        </ul>
-      )}
-      <p className="text-[14px]"><span className="font-medium">Why: </span>{ev.why}</p>
+
+      <div>
+        <div className="eyebrow mb-2">Worked solution</div>
+        {st.length > 1 ? (
+          <ol className="flex list-decimal flex-col gap-1 pl-5 text-[14px]">{st.map((x, i) => <li key={i}>{x}</li>)}</ol>
+        ) : (
+          <p className="text-[14px]">{ev.why}</p>
+        )}
+      </div>
+
+      {ev.fields && !ev.key && ev.fields.map((f) => f.choices && (
+        <div key={f.k}>
+          <div className="eyebrow mb-2">{ev.fields!.length > 1 ? `${f.label}: every option` : "Every option, explained"}</div>
+          <ul className="flex flex-col gap-1.5">
+            {f.choices.map((c) => {
+              const mine = vals[f.k] === c.label;
+              return (
+                <li key={c.label} className={`grid grid-cols-[18px_1fr] gap-2 rounded-lg px-3 py-2 text-[14px] ${c.ok ? "bg-mint/25" : mine ? "bg-orange/10" : "bg-paper"}`}>
+                  <span aria-hidden className={c.ok ? "text-mint-ink" : "text-orange-ink"}>{c.ok ? "✓" : "✗"}</span>
+                  <span>
+                    <strong>{c.label}</strong>{mine && <span className="ml-2 text-[12px] text-muted">your answer</span>}
+                    <span className="block text-muted">{c.ok ? "Correct." : whyWrong(ev, c, f)}</span>
+                  </span>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+      ))}
+
+      <p className="rounded-lg bg-paper px-3 py-2 text-[14px]"><span className="font-medium">Rule to remember: </span>{ev.note}</p>
     </div>
   );
 }
