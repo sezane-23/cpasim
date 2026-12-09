@@ -2,12 +2,18 @@
 
 import { useMemo } from "react";
 import { fmt } from "@/lib/books";
-import { marks, rightPath, wrongPath, type Mark, type Path } from "@/lib/replay";
+import { marks, rightPath, tokens, wrongPath, type Mark, type Path } from "@/lib/replay";
 import type { HaldenEvent } from "@/lib/types";
 
 export interface Miss { got: number; want: number[] }
 
-export interface Replay { wrong: Path | null; right: Path | null; marks: Mark[] }
+export interface Replay {
+  wrong: Path | null;
+  right: Path | null;
+  marks: Mark[];
+  /** The number is a step in the worked answer: right so far, but stopped too early. */
+  partial: boolean;
+}
 
 /** Work out how the student's number was built from the figures in the question, and how the right one is built. */
 export function useReplay(ev: HaldenEvent, miss: Miss | null): Replay | null {
@@ -21,7 +27,12 @@ export function useReplay(ev: HaldenEvent, miss: Miss | null): Replay | null {
       if (x) break;
     }
     if (!wrong && !right) return null;
-    return { wrong, right, marks: marks(ev.text, wrong, right) };
+    const inWhy = (v: number) => tokens(ev.why).some((t) => Math.abs(t.value - v) <= Math.max(0.5, Math.abs(v) * 1e-6));
+    const partial = inWhy(miss.got);
+    // Only strike figures that really misled: none on a correct-but-early stop, and without a right path
+    // to compare against, none that the worked answer itself uses.
+    const misled = !wrong || partial ? null : right ? wrong : { ...wrong, used: wrong.used.filter((t) => !inWhy(t.value)) };
+    return { wrong, right, partial, marks: marks(ev.text, misled, right) };
   }, [ev, miss]);
 }
 
@@ -65,14 +76,19 @@ export function ReplayBox({ replay, got, reveal }: { replay: Replay; got: number
   const { wrong, right } = replay;
   if (!wrong && !reveal) return null;
   const flipped = wrong && Math.sign(wrong.result) !== Math.sign(got);
+  const bad = replay.marks.filter((m) => m.tone === "bad").length;
   return (
     <section className="flex flex-col gap-2 rounded-xl border border-line bg-card p-4" aria-label="Trap replay">
       <div className="eyebrow">Trap replay</div>
       {wrong ? (
         <>
           <p className="text-[14px]">Here&apos;s how you got <strong>{show(got, wrong)}</strong>{flipped ? ", with the sign flipped" : ""}:</p>
-          <Line p={wrong} v={got} tone="bad" />
-          <p className="text-[13px] text-muted">The struck-through figure{replay.marks.filter((m) => m.tone === "bad").length > 1 ? "s" : ""} in the question {replay.marks.filter((m) => m.tone === "bad").length > 1 ? "are" : "is"} what pulled you off.</p>
+          <Line p={wrong} v={got} tone={replay.partial ? "good" : "bad"} />
+          {replay.partial ? (
+            <p className="text-[13px] text-muted">That step is right, but it&apos;s where the work starts, not where it ends. You stopped one step early.</p>
+          ) : bad > 0 ? (
+            <p className="text-[13px] text-muted">The struck-through figure{bad > 1 ? "s" : ""} in the question {bad > 1 ? "are" : "is"} what pulled you off.</p>
+          ) : null}
         </>
       ) : (
         <p className="text-[14px]">You entered <strong>{show(got, right)}</strong>.</p>

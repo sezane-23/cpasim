@@ -23,6 +23,8 @@ export interface Path {
   /** how many time constants (12, 365, 2) the path uses */
   consts: number;
   unit: Unit;
+  /** intermediate results inside the path (for 3+ figures) */
+  mids: number[];
 }
 
 const MONTH = /(?:Jan|Feb|Mar|Apr|May|Jun|Jul|Aug|Sep|Oct|Nov|Dec)[a-z]*\.?\s+$/;
@@ -86,9 +88,9 @@ export function findPath(text: string, target: number, ok: (p: Path) => boolean 
   return null;
 }
 
-interface Node { v: number; u: Unit; t: Token[]; p: string[]; op: Op | null; k: number }
+interface Node { v: number; u: Unit; t: Token[]; p: string[]; op: Op | null; k: number; mids: number[] }
 
-const leaf = (t: Token): Node => ({ v: t.value, u: t.unit, t: t.start >= 0 ? [t] : [], p: [t.display], op: null, k: t.start >= 0 ? 0 : 1 });
+const leaf = (t: Token): Node => ({ v: t.value, u: t.unit, t: t.start >= 0 ? [t] : [], p: [t.display], op: null, k: t.start >= 0 ? 0 : 1, mids: [] });
 
 /** Combine two sub-expressions if the units make sense. */
 function join(x: Node, op: Op, y: Node): Node | null {
@@ -100,7 +102,7 @@ function join(x: Node, op: Op, y: Node): Node | null {
   const lo = (n: Node) => n.op === "+" || n.op === "−";
   const px = (op === "×" || op === "÷") && lo(x) ? ["(", ...x.p, ")"] : x.p;
   const py = (op === "×" || op === "÷" || op === "−") && (lo(y) || (op === "÷" && y.op !== null)) ? ["(", ...y.p, ")"] : y.p;
-  return { v, u, t: [...x.t, ...y.t], p: [...px, op, ...py], op, k: x.k + y.k };
+  return { v, u, t: [...x.t, ...y.t], p: [...px, op, ...py], op, k: x.k + y.k, mids: [...x.mids, ...y.mids, ...(x.op ? [x.v] : []), ...(y.op ? [y.v] : [])] };
 }
 
 function* paths(text: string, target: number): Generator<Path> {
@@ -109,7 +111,7 @@ function* paths(text: string, target: number): Generator<Path> {
   const leaves = ts.map(leaf);
   const consts = CONSTS.map(leaf);
   const goals = target < 0 ? [target, -target] : [target];
-  const out = (n: Node, g: number): Path => ({ parts: n.p, used: n.t, result: g, consts: n.k, unit: n.u });
+  const out = (n: Node, g: number): Path => ({ parts: n.p, used: n.t, result: g, consts: n.k, unit: n.u, mids: n.mids });
   const disjoint = (a: Node, b: Node) => !a.t.some((t) => b.t.includes(t));
 
   // all two-figure combinations, plus a figure scaled by a time constant
@@ -194,7 +196,9 @@ const sameVal = (a: number, b: number) => Math.abs(a - b) <= Math.max(1e-9, Math
 /** The right path, accepted only if every figure it uses also appears in the explanation (guards against coincidences). */
 export function rightPath(text: string, why: string, key: number): Path | null {
   const whyVals = tokens(why).map((t) => t.value);
-  return findPath(text, key, (p) => p.used.every((t) => whyVals.some((w) => sameVal(w, t.value))));
+  const inWhy = (v: number) => whyVals.some((w) => sameVal(w, v) || sameVal(w, -v));
+  // every figure, and every intermediate result, must show up in the worked answer: no coincidences
+  return findPath(text, key, (p) => p.used.every((t) => inWhy(t.value)) && p.mids.every(inWhy));
 }
 
 /**
