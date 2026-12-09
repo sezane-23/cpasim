@@ -5,7 +5,7 @@
   "scripts": {
     "dev": "next dev",
     "build": "next build",
-    "start": "next start",
+    "preview": "npx --yes serve out",
     "lint": "eslint",
     "check:content": "tsx scripts/check-content.ts"
   },

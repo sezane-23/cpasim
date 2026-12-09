@@ -7,11 +7,25 @@ A FAR study sim. You're the CFO of **Halden Supply Co.**: every question is a re
 ```bash
 npm install
 npm run dev      # http://localhost:3000
-npm run build    # production build
+npm run build    # static site in out/
+npm run preview  # serve out/ locally to check the build
 npm run lint
+npm run check:content
 ```
 
 Node 20+ required.
+
+## Deploy (static hosting)
+
+The app has no server: progress is saved in your browser's local storage. `npm run build` writes plain HTML, CSS and JS to `out/`, which works on any web host (cPanel shared hosting included).
+
+1. `npm run build`, then zip the **contents** of `out/` (not the folder itself). The zip includes a hidden `.htaccess` for the 404 page.
+2. In cPanel, open File Manager, go to `public_html` (or the folder for a subdomain), upload the zip and choose Extract.
+3. Turn on SSL for the domain in cPanel if it isn't on already.
+
+To update, build again and repeat steps 1 and 2, overwriting the old files. Your progress isn't affected: it lives in your browser, not on the host.
+
+Progress belongs to one browser on one device. Clearing site data for the domain erases it.
 
 ## What's here
 

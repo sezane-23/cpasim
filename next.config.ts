@@ -1,9 +1,10 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
-  /* config options here */
-  cacheComponents: true,
-  partialPrefetching: true,
+  // Plain static files: progress lives in the browser, so no server is needed.
+  // `npm run build` writes the site to out/, ready to upload to any web host.
+  output: "export",
+  trailingSlash: true,
   turbopack: {
     rules: {
       "*.css": {
