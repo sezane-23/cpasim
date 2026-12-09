@@ -82,6 +82,8 @@ export interface HaldenEvent {
   treatment?: Treatment;
   /** Accounts offered in the journal entry dropdown (key accounts + relevant near misses). */
   options?: string[];
+  /** Which group entity's books this dealing lands on. */
+  entity?: import("./entities").EntityId;
   /** True when the numbers regenerate on every visit. */
   variable?: boolean;
   /** Where the event came from: original casebook or the screened bank. */
@@ -100,6 +102,8 @@ export interface PostedJE {
   at: number;
   lines: JELine[];
   memo: string;
+  /** Group entity whose books it posted to (older saves: Halden). */
+  ent?: import("./entities").EntityId;
 }
 
 /**
@@ -142,6 +146,12 @@ export interface SaveState {
   /** Active study seconds by local date key (YYYY-MM-DD). */
   seconds: Record<string, number>;
   seq: { je: number; af: number };
+  /** learn = paced from scratch; all = everything open, served as a business inbox. Missing = all. */
+  mode?: "learn" | "all";
 }
 
-export interface DayLog { fresh: number; reviews: number; fixes: number; clean: number; misses: number }
+export interface DayLog {
+  fresh: number; reviews: number; fixes: number; clean: number; misses: number;
+  /** What was worked today, as `mode:eventId`, for the inbox checkmarks. */
+  items?: string[];
+}

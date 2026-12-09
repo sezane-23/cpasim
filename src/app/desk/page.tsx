@@ -3,8 +3,9 @@
 import Link from "next/link";
 import { useState } from "react";
 import { EventPlayer } from "@/components/EventPlayer";
-import { CHAPTERS, QUEUE, eventFor } from "@/lib/catalog";
-import { REVIEW_CAP, daysAway, emptyDay, estMinutes, todaysTasks, type Task } from "@/lib/plan";
+import { CHAPTERS, eventFor } from "@/lib/catalog";
+import { ENTITIES, senderOf, subjectOf } from "@/lib/entities";
+import { REVIEW_CAP, daysAway, emptyDay, estMinutes, learnAll, queueFor, todaysTasks, type Task } from "@/lib/plan";
 import { DAY } from "@/lib/schedule";
 import { useStore } from "@/lib/store";
 
@@ -15,7 +16,10 @@ export default function DeskPage() {
   const { s, now, targets } = st;
   const tasks = todaysTasks(s, now, targets);
   const [pinned, setPinned] = useState<Current | null>(null);
-  const next = tasks[0];
+  const [open, setOpen] = useState<Task | null>(null);
+  const inbox = learnAll(s);
+  const chosen = open && tasks.find((t) => t.eid === open.eid && t.mode === open.mode);
+  const next = inbox ? chosen : tasks[0];
   const current: Current | null = pinned ?? (next ? { ...next, visit: s.visits[next.eid] ?? 0 } : null);
   const ev = current ? eventFor(current.eid, current.visit) : undefined;
 
@@ -55,7 +59,22 @@ export default function DeskPage() {
         </div>
       </section>
 
-      {current && ev ? (
+      {inbox && (current && ev ? (
+        <div className="flex flex-col gap-3">
+          <button className="self-start text-[14px] text-muted hover:text-ink" onClick={() => { setPinned(null); setOpen(null); }}>← Inbox</button>
+          <EventPlayer key={`${current.eid}#${current.visit}#${current.mode}`} ev={ev} mode={current.mode} inbox
+            doneLabel={tasks.some((t) => !(t.eid === current.eid && t.mode === current.mode)) ? "Next dealing" : "Back to inbox"}
+            onAttempt={() => setPinned(current)}
+            onDone={() => { const rest = tasks.filter((t) => !(t.eid === current.eid && t.mode === current.mode)); setPinned(null); setOpen(rest[0] ?? null); }} />
+        </div>
+      ) : (
+        <>
+          <Inbox tasks={tasks} onOpen={setOpen} />
+          {tasks.length === 0 && <WrapUp />}
+        </>
+      ))}
+
+      {!inbox && (current && ev ? (
         <div className="grid gap-4 lg:grid-cols-[1fr_280px]">
           <EventPlayer key={`${current.eid}#${current.visit}#${current.mode}`} ev={ev} mode={current.mode}
             onAttempt={() => setPinned(current)} onDone={() => setPinned(null)} />
@@ -77,8 +96,57 @@ export default function DeskPage() {
         </div>
       ) : (
         <WrapUp />
-      )}
+      ))}
     </div>
+  );
+}
+
+const TAG = { fix: "Auditor", review: "Follow-up", first: "New" } as const;
+
+/** Learn-all: today's dealings across the whole group, worked in any order. */
+function Inbox({ tasks, onOpen }: { tasks: Task[]; onOpen: (t: Task) => void }) {
+  const { s, targets, now } = useStore();
+  const done = [...new Set((s.daily[targets.day] ?? emptyDay()).items ?? [])].map((k) => {
+    const [mode, eid] = k.split(/:(.*)/) as [Task["mode"], string];
+    return { eid, mode, done: true };
+  });
+  const rows = [...tasks.map((t) => ({ ...t, done: false })), ...done];
+  const date = new Date(now).toLocaleDateString(undefined, { weekday: "long", month: "short", day: "numeric" });
+  return (
+    <section className="card p-2">
+      <div className="flex items-center justify-between px-3 pb-2 pt-2">
+        <div>
+          <h1 className="text-[18px] font-semibold">Inbox</h1>
+          <div className="text-[12px] text-muted">{date} · the whole group, every topic</div>
+        </div>
+        {tasks[0] && <button className="btn" onClick={() => onOpen(tasks[0])}>Open next</button>}
+      </div>
+      <ul className="flex flex-col">
+        {rows.map((r) => {
+          // a finished item already bumped its visit count, so show the version that was worked
+          const e = eventFor(r.eid, Math.max(0, (s.visits[r.eid] ?? 0) - (r.done && r.mode !== "fix" ? 1 : 0)));
+          const flagged = r.done && r.mode === "first" && s.results[r.eid] === "finding";
+          if (!e) return null;
+          const ent = ENTITIES[e.entity ?? "HSC"];
+          return (
+            <li key={`${r.mode}-${r.eid}-${r.done}`}>
+              <button disabled={r.done} onClick={() => onOpen(r)}
+                className={`grid w-full grid-cols-[20px_1fr_auto] items-start gap-3 rounded-xl px-3 py-2.5 text-left ${r.done ? "opacity-55" : "hover:bg-paper"}`}>
+                <span aria-hidden className={`mt-1 grid h-4 w-4 place-items-center rounded-full border text-[10px] ${r.done ? "border-mint bg-mint/40 text-mint-ink" : r.mode === "fix" ? "border-orange" : "border-line2"}`}>{r.done ? "✓" : ""}</span>
+                <span className="min-w-0">
+                  <span className="flex flex-wrap items-center gap-x-2 text-[13px]">
+                    <span className="font-semibold">{r.mode === "fix" ? "External auditor" : senderOf(e)}</span>
+                    <span className="text-muted">{ent.short}{ent.framework !== "US GAAP" && ent.framework !== "Varies" ? ` · ${ent.framework}` : ""}</span>
+                  </span>
+                  <span className={`block truncate text-[14px] ${r.done ? "" : "text-ink"}`}>{r.mode === "first" ? subjectOf(e) : e.title}</span>
+                </span>
+                <span className={`chip shrink-0 ${(r.mode === "fix" && !r.done) || flagged ? "border-orange-soft text-orange-ink" : ""}`}>{flagged ? "Finding" : r.done ? "Done" : TAG[r.mode]}</span>
+              </button>
+            </li>
+          );
+        })}
+      </ul>
+    </section>
   );
 }
 
@@ -91,7 +159,7 @@ function WrapUp() {
   const tomorrowEnd = new Date(new Date(now + DAY).toDateString()).getTime() + DAY;
   const dueTomorrow = Object.values(s.cards).filter((c) => !c.mastered && c.due < tomorrowEnd && c.due > now).length;
   const openedToday = s.findings.filter((f) => !f.closedAt && new Date(f.openedAt).toDateString() === new Date(now).toDateString()).length;
-  const moreNew = QUEUE.some((e) => !s.results[e.id]);
+  const moreNew = queueFor(s).some((e) => !s.results[e.id]);
 
   return (
     <section className="card bg-paper p-6">

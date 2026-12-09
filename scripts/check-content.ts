@@ -58,6 +58,16 @@ for (const e0 of EVENTS) {
 }
 
 const covered = new Set(TEMPLATES.flatMap((t) => t.src ?? []));
+// Group: every dealing lands on an entity's books; Brightwater rewrites leave no stray "Halden" as the actor.
+{
+  const by: Record<string, number> = {};
+  for (const e of EVENTS) {
+    by[e.entity ?? "?"] = (by[e.entity ?? "?"] ?? 0) + 1;
+    if (!e.entity) fail(e.id, "no entity");
+    if (e.entity === "BWT" && /\bHalden\b(?!'s subsidiary| Supply)/.test(e.text) && !/Brightwater Tools \(Halden/.test(e.text)) fail(e.id, "Brightwater dealing still names Halden as the actor");
+  }
+  console.log("Group:", Object.entries(by).map(([k, v]) => `${k} ${v}`).join(", "));
+}
 // Fix the junior: the controller's version must pass its own check; vague replies must not.
 {
   let briefs = 0, named = 0, vaguePass = 0;

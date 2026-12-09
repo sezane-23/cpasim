@@ -2,9 +2,10 @@
 
 import { useState } from "react";
 import { ACCOUNTS, CHAPTERS, KINDS, TYPES } from "@/lib/catalog";
-import { balances, fmt } from "@/lib/books";
+import { balances, entOf, entriesFor, fmt } from "@/lib/books";
 import { gradeFields, gradeJE, gradeTreatment, readDraft, type DraftRow } from "@/lib/grade";
 import { useStore, type Mode } from "@/lib/store";
+import { ENTITIES, senderOf } from "@/lib/entities";
 import { FixJunior, type FirstMiss } from "./FixJunior";
 import { MarkedText, ReplayBox, useReplay, type Miss } from "./TrapReplay";
 import type { Grade, HaldenEvent, JELine, PostedJE, Treatment } from "@/lib/types";
@@ -26,9 +27,11 @@ interface Props {
   doneLabel?: string;
   /** Practice: grade and explain, but record nothing. */
   practice?: boolean;
+  /** Learn-all inbox: show it as a business dealing; the topic name appears only once it's answered. */
+  inbox?: boolean;
 }
 
-export function EventPlayer({ ev, mode, onAttempt, onDone, doneLabel = "Next", practice = false }: Props) {
+export function EventPlayer({ ev, mode, onAttempt, onDone, doneLabel = "Next", practice = false, inbox = false }: Props) {
   const store = useStore();
   const record: typeof store.record = (...a) => { onAttempt?.(); if (!practice) store.record(...a); };
   const [rows, setRows] = useState<DraftRow[]>(blankRows(Math.max(3, ev.key?.length ?? 0)));
@@ -39,6 +42,7 @@ export function EventPlayer({ ev, mode, onAttempt, onDone, doneLabel = "Next", p
   const [missed, setMissed] = useState(false);
   const [postedLines, setPostedLines] = useState<JELine[] | null>(null);
   const [miss, setMiss] = useState<Miss | null>(null);
+  const ent = ev.entity ? ENTITIES[ev.entity] : null;
   const [firstMiss, setFirstMiss] = useState<FirstMiss | null>(null);
   const replay = useReplay(ev, miss);
 
@@ -103,14 +107,18 @@ export function EventPlayer({ ev, mode, onAttempt, onDone, doneLabel = "Next", p
   return (
     <article className="card flex flex-col gap-5 bg-paper p-6">
       <div className="flex flex-wrap items-center gap-2">
-        <span className="chip">{ev.id}</span>
-        <span className="chip">{CHAPTERS[ev.chapter]}</span>
+        {inbox && ent && <span className="chip border-ink/30 text-ink" title={ent.note}>{ent.name}{ent.id === "EXT" ? "" : ` · ${ent.framework}`}</span>}
+        {inbox && <span className="chip">From: {senderOf(ev)}</span>}
+        {!inbox && <span className="chip">{ev.id}</span>}
+        {(!inbox || locked) && <span className="chip">{CHAPTERS[ev.chapter]}</span>}
         <span className="chip">{TYPES[ev.type]}</span>
         {ev.variable && <span className="chip" title="This changes each time it comes back">{ev.type === "choice" ? "Changes each visit" : "New numbers each visit"}</span>}
         {mode !== "first" && <span className="chip border-orange-soft text-orange-ink">{mode === "fix" ? "Fixing a finding" : "Review"}</span>}
       </div>
       <div>
-        <h1 className="text-[24px] font-semibold leading-tight">{ev.title}</h1>
+        {inbox && !locked
+          ? <h1 className="text-[20px] font-semibold leading-tight">{mode === "fix" ? "The auditors sent this one back" : mode === "review" ? "Follow-up" : "New dealing"}</h1>
+          : <h1 className="text-[24px] font-semibold leading-tight">{ev.title}</h1>}
         <p className="mt-3 max-w-[70ch] whitespace-pre-line text-[15px] leading-relaxed text-muted">{replay ? <MarkedText text={ev.text} marks={replay.marks} reveal={locked} /> : ev.text}</p>
       </div>
 
@@ -203,12 +211,13 @@ function JEEditor({ rows, setRows, disabled, options }: { rows: DraftRow[]; setR
 function PostedPanel({ eid, lines }: { eid: string; lines: JELine[] }) {
   const { s } = useStore();
   const posted: PostedJE | undefined = [...s.je].reverse().find((j) => j.eid === eid);
-  const bal = balances(s.je);
+  const ent = posted ? entOf(posted) : "HSC";
+  const bal = balances(entriesFor(s.je, ent));
   const accts = [...new Set(lines.map((l) => l.a))];
   return (
     <div className="posted rounded-xl border border-line bg-card p-4">
       <div className="flex items-center justify-between text-[13px]">
-        <span className="font-semibold">Posted to the general ledger{posted ? ` · ${posted.id}` : ""}</span>
+        <span className="font-semibold">Posted to {ENTITIES[ent].name}{posted ? ` · ${posted.id}` : ""}</span>
         <a href="/ledger" className="text-muted underline-offset-2 hover:text-ink hover:underline">Open ledger</a>
       </div>
       <div className="mt-3 grid gap-2 sm:grid-cols-2">

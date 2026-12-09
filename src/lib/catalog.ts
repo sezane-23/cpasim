@@ -1,6 +1,7 @@
 import raw from "@/content/events.json";
 import { TEMPLATES } from "@/content/bank";
 import { JE_EXTRAS } from "@/content/jeOptions";
+import { placeInGroup } from "./entities";
 import { instantiate, type Template } from "./variants";
 import type { ChapterKey, EventType, HaldenEvent, JELine, RawEvent, TrapKind } from "./types";
 
@@ -135,18 +136,23 @@ function withOptions(ev: HaldenEvent): HaldenEvent {
   return { ...ev, options: [...set].sort((x, y) => x.localeCompare(y)) };
 }
 
-const STATIC: HaldenEvent[] = (raw as RawEvent[]).map((q) => withOptions({ ...convert(q), source: "casebook" as const }));
+/** Final touches every dealing gets: its entity in the group, and the account list for its entry. */
+function finish(ev: HaldenEvent): HaldenEvent {
+  return withOptions(placeInGroup(ev));
+}
+
+const STATIC: HaldenEvent[] = (raw as RawEvent[]).map((q) => finish({ ...convert(q), source: "casebook" as const }));
 const TPL = new Map<string, { t: Template; n: number }>(TEMPLATES.map((t, i) => [t.id, { t, n: STATIC.length + i + 1 }]));
 
 /** Every event, with template events shown at their first set of numbers. */
-export const EVENTS: HaldenEvent[] = [...STATIC, ...TEMPLATES.map((t) => withOptions(instantiate(t, TPL.get(t.id)!.n, 0)))];
+export const EVENTS: HaldenEvent[] = [...STATIC, ...TEMPLATES.map((t) => finish(instantiate(t, TPL.get(t.id)!.n, 0)))];
 const BY_ID = new Map(EVENTS.map((e) => [e.id, e]));
 export const eventById = (id: string) => BY_ID.get(id);
 
 /** The event as the learner sees it on a given visit (new numbers for template events). */
 export function eventFor(id: string, visit: number): HaldenEvent | undefined {
   const tp = TPL.get(id);
-  return tp ? withOptions(instantiate(tp.t, tp.n, visit)) : BY_ID.get(id);
+  return tp ? finish(instantiate(tp.t, tp.n, visit)) : BY_ID.get(id);
 }
 
 /** Interleave chapters round-robin so topics mix on the Desk. */
@@ -157,6 +163,22 @@ export const QUEUE: HaldenEvent[] = (() => {
     let added = false;
     for (const g of groups) if (g[r]) { out.push(g[r]); added = true; }
     if (!added) break;
+  }
+  return out;
+})();
+
+/** Learn-all order: every chapter and entity from day one, shuffled like a real week of business
+ *  (fixed seed, so the order is stable; no two of the same chapter back to back where avoidable). */
+export const QUEUE_ALL: HaldenEvent[] = (() => {
+  let seed = 20261208;
+  const rnd = () => ((seed = (seed * 1103515245 + 12345) & 0x7fffffff) / 0x7fffffff);
+  const pool = [...EVENTS];
+  for (let i = pool.length - 1; i > 0; i--) { const j = Math.floor(rnd() * (i + 1)); [pool[i], pool[j]] = [pool[j], pool[i]]; }
+  const out: HaldenEvent[] = [];
+  while (pool.length) {
+    const last = out[out.length - 1]?.chapter;
+    const k = pool.findIndex((e) => e.chapter !== last);
+    out.push(...pool.splice(k < 0 ? 0 : k, 1));
   }
   return out;
 })();

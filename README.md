@@ -32,12 +32,23 @@ Progress belongs to one browser on one device. Clearing site data for the domain
 | Route | What it does |
 |---|---|
 | `/` Overview | Today's plan, progress by chapter, clean rate, open findings, mastery, trap breakdown |
-| `/desk` | Today's plan: fixes first, then reviews, then new events. Ends on a wrap-up screen |
+| `/desk` | Today's plan. Learn all: an inbox of the day's dealings across the group. Learning: fixes, reviews, then new events, one at a time |
 | `/findings` | The register: open findings, review stages, upcoming returns |
-| `/ledger` | Posted journal entries and the trial balance |
+| `/ledger` | The group: entity cards, each entity's journal and trial balance, and the consolidating worksheet |
 | `/bank` | All 422 events: search, filter, and click any one to practice it |
 | `/practice/[id]` | Practice an event with fresh numbers; nothing is recorded |
 | `/signin` | Placeholder: accounts come in a later phase |
+
+### Study modes
+
+Switch in the ⋮ menu. **Learn all** is the default.
+
+- **Learn all:** every topic and every entity is open from day one. The desk is an inbox of the day's business dealings across the group, sized to the 30-minute plan (Keep going adds 5 more). Each dealing names who sent it and which entity's books it lands on; the topic name shows only after you answer. Fixes arrive from the external auditor, reviews as follow-ups.
+- **Learning:** the original pacing, at most 12 new a day, chapters taken in turn.
+
+### The Halden group
+
+`src/lib/entities.ts` tags every dealing with the books it belongs to: Halden Supply Co. (parent), Brightwater Tools (100% subsidiary; about a third of the operating dealings are moved to it), Halden Ireland (IFRS subsidiary), Ridgeway (acquired subsidiary, through consolidation), Northgate Logistics (30% equity-method investee), Halden Foundation (NFP) and the City of Alder Falls (GASB). The last two get their dealings with Chapter 6. Questions about other companies land in "Outside the group" and never post to Halden's books. The ledger shows each entity's journal and trial balance, plus a consolidating worksheet (Halden, Brightwater, Ireland, eliminations, group total).
 
 ### Daily plan and catch-up
 
@@ -79,7 +90,8 @@ src/
   lib/grade.ts            grading: numeric/text/date fields, journal entries, close-the-books treatment
   lib/schedule.ts         spaced review cycle
   lib/store.tsx           client state (localStorage for now), study timer, audit risk
-  lib/books.ts            balances and trial balance
+  lib/books.ts            balances, trial balance, consolidating worksheet
+  lib/entities.ts         the Halden group, which books each dealing lands on, inbox sender and subject
   components/AppShell.tsx header, nav
   lib/replay.ts           trap replay: rebuild a wrong number from the question's figures
   lib/junior.ts           Fix the junior: ideas, Priya's follow-ups, reply check

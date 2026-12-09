@@ -35,6 +35,8 @@ interface Store {
   targets: PlanTargets;
   addFresh: (n: number) => void;
   skipDays: (n: number) => void;
+  /** Switch between learn-all (inbox, everything open) and paced learning. Replans today. */
+  setMode: (m: "learn" | "all") => void;
   reset: () => void;
 }
 
@@ -142,9 +144,10 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
         }
         if (ok && lines && mode === "first") {
           n.seq.je += 1;
-          n.je.push({ id: `JE-${String(n.seq.je).padStart(4, "0")}`, eid: ev.id, at, lines, memo: ev.title });
+          n.je.push({ id: `JE-${String(n.seq.je).padStart(4, "0")}`, eid: ev.id, at, lines, memo: ev.title, ent: ev.entity ?? "HSC" });
         }
       }
+      log.items = [...(log.items ?? []), `${mode}:${ev.id}`];
       n.daily[day] = log;
       return n;
     });
@@ -163,6 +166,7 @@ export function StoreProvider({ children }: { children: React.ReactNode }) {
       ready, s, now, record, openFindings, dueReviews, auditRisk, todayMin, weekMin: Math.floor(wk / 60), targets,
       addFresh: (k) => setS((p) => ({ ...p, targets: { ...(p.targets ?? targets), fresh: (p.targets?.fresh ?? targets.fresh) + k } })),
       skipDays: (d) => setS((p) => ({ ...p, offsetDays: p.offsetDays + d })),
+      setMode: (m) => setS((p) => { const q = { ...p, mode: m }; return { ...q, targets: makeTargets(q, now) }; }),
       reset: () => setS(blankSave(Date.now())),
     };
   }, [s, ready, now, wall, today, record]);

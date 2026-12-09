@@ -1,4 +1,4 @@
-import { QUEUE } from "./catalog";
+import { QUEUE, QUEUE_ALL } from "./catalog";
 import { DAY, isDue } from "./schedule";
 import type { DayLog, SaveState } from "./types";
 
@@ -7,6 +7,10 @@ export const DAILY_GOAL_MIN = 30;
 export const REVIEW_CAP = 15;
 export const MIN_PER = { fresh: 2.5, review: 1.5, fix: 2 } as const;
 const MAX_FRESH = 12;
+
+/** The new-event order for the save's mode. Learn-all (the default) opens everything from day one. */
+export const queueFor = (s: SaveState) => (s.mode === "learn" ? QUEUE : QUEUE_ALL);
+export const learnAll = (s: SaveState) => s.mode !== "learn";
 
 export const emptyDay = (): DayLog => ({ fresh: 0, reviews: 0, fixes: 0, clean: 0, misses: 0 });
 
@@ -33,8 +37,9 @@ export function makeTargets(s: SaveState, now: number): PlanTargets {
   const fixes = fixable(s, now).length;
   const reviews = Math.min(REVIEW_CAP, dueReviewIds(s, now).length);
   const left = DAILY_GOAL_MIN - fixes * MIN_PER.fix - reviews * MIN_PER.review;
-  const remainingNew = QUEUE.filter((e) => !s.results[e.id]).length;
-  const fresh = Math.min(remainingNew, MAX_FRESH, Math.max(2, Math.round(left / MIN_PER.fresh)));
+  const remainingNew = queueFor(s).filter((e) => !s.results[e.id]).length;
+  // learn-all fills the 30 minutes with no extra cap; learning mode caps new material at MAX_FRESH
+  const fresh = Math.min(remainingNew, learnAll(s) ? Infinity : MAX_FRESH, Math.max(2, Math.round(left / MIN_PER.fresh)));
   return { day: dateKey(now), fresh, reviews, fixes };
 }
 
@@ -45,7 +50,7 @@ export function todaysTasks(s: SaveState, now: number, t: PlanTargets): Task[] {
   const reviewsLeft = Math.max(0, t.reviews - done.reviews);
   const reviews = dueReviewIds(s, now).slice(0, reviewsLeft).map((eid) => ({ eid, mode: "review" as const }));
   const freshLeft = Math.max(0, t.fresh - done.fresh);
-  const fresh = QUEUE.filter((e) => !s.results[e.id]).slice(0, freshLeft).map((e) => ({ eid: e.id, mode: "first" as const }));
+  const fresh = queueFor(s).filter((e) => !s.results[e.id]).slice(0, freshLeft).map((e) => ({ eid: e.id, mode: "first" as const }));
   return [...fixes, ...reviews, ...fresh];
 }
 

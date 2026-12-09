@@ -39,7 +39,7 @@ export function AppShell({ children }: { children: React.ReactNode }) {
           <span className="grid h-8 w-8 place-items-center rounded-lg bg-ink text-[13px] font-semibold text-white">TB</span>
           <span className="font-display text-[17px] font-semibold">Trial Balance</span>
         </Link>
-        <span className="chip hidden sm:inline-flex">{COMPANY} · US GAAP · CFO</span>
+        <span className="chip hidden sm:inline-flex">{st.s.mode === "learn" ? `${COMPANY} · US GAAP` : "Halden group"} · CFO</span>
 
         <div className="ml-auto flex items-center gap-6">
           <div className="flex items-center gap-2" title="Active study time today">
@@ -61,6 +61,17 @@ export function AppShell({ children }: { children: React.ReactNode }) {
             </button>
             {menu && (
               <div className="card absolute right-0 top-11 z-20 w-60 bg-paper p-2 text-sm shadow-lg" onMouseLeave={() => setMenu(false)}>
+                <div className="px-3 pt-1 pb-1 text-[11px] uppercase tracking-wider text-faint">Study mode</div>
+                {([["all", "Learn all", "Everything open, as a business inbox"], ["learn", "Learning", "Paced from scratch, chapters mixed"]] as const).map(([m, label, hint]) => {
+                  const on = (st.s.mode ?? "all") === m;
+                  return (
+                    <button key={m} aria-pressed={on} className={`block w-full rounded-lg px-3 py-2 text-left hover:bg-card ${on ? "font-semibold" : ""}`}
+                      onClick={() => { st.setMode(m); setMenu(false); }}>
+                      {on ? "● " : "○ "}{label}<span className="block text-[12px] font-normal text-muted">{hint}</span>
+                    </button>
+                  );
+                })}
+                <div className="my-1 border-t border-line" />
                 <Link href="/signin" className="block rounded-lg px-3 py-2 hover:bg-card" onClick={() => setMenu(false)}>Sign in</Link>
                 <div className="my-1 border-t border-line" />
                 <div className="px-3 pt-1 pb-1 text-[11px] uppercase tracking-wider text-faint">Testing tools</div>
