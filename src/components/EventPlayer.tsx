@@ -151,7 +151,7 @@ export function EventPlayer({ ev, mode, onAttempt, onDone, doneLabel = "Next", p
         <div className="grid gap-4 sm:grid-cols-2">
           {view.fields.map((f) =>
             f.choices ? (
-              <fieldset key={f.k} className="flex flex-col gap-2 sm:col-span-2" disabled={locked}>
+              <fieldset key={f.k} className={`grid gap-2 sm:col-span-2 ${f.choices.every((c) => c.label.length <= 28) ? "sm:grid-cols-2" : ""}`} disabled={locked}>
                 <legend className="mb-1 text-[13px] font-medium">{f.label}</legend>
                 {f.choices.map((c) => {
                   const on = vals[f.k] === c.label;

@@ -62,9 +62,9 @@ After time away, reviews over the daily cap roll to the following days instead o
 - **Trap replay.** When you enter a wrong number, the app works out how you built it from the question's own figures (`src/lib/replay.ts`) and shows it, e.g. `$190,000 × 25% = $47,500`. The figure that misled you is struck through in the question. Once you get it right (or use Show me), the right path appears and the figure that matters is marked green. Paths are only shown when the units make sense and the right path matches the explanation; otherwise you just see your number.
 - **Fix the junior.** Priya Rao, a staff accountant, made the same mistake. You reply in one sentence and the reply is checked for the idea that fixes it (`src/lib/junior.ts`). If it's missing she pushes back ("Okay, but which tax rate should I use then?"). After three tries, or if you ask, the controller's version is shown.
 
-### Written answers
+### Multiple choice
 
-Written-answer questions take a typed answer first. If the answer can't be matched to the right one or to a known wrong one, it doesn't count either way: the question switches to multiple choice and you pick the one you meant. "Pick from options" does the same up front. The options live in `src/content/textChoices.ts`.
+Everything except journal entries is multiple choice, as on the exam (`src/lib/mc.ts`). Number questions offer the right answer, the authored traps, and distractors built from the question's own figures, usually 4 options. Written answers use the readable options in `src/content/textChoices.ts`. Picking a trap still triggers trap replay and Fix the junior. Journal entries keep the account dropdowns.
 
 ### Content
 

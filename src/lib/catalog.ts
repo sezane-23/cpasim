@@ -2,6 +2,7 @@ import raw from "@/content/events.json";
 import { TEMPLATES } from "@/content/bank";
 import { JE_EXTRAS } from "@/content/jeOptions";
 import { placeInGroup } from "./entities";
+import { asMultipleChoice } from "./mc";
 import { TEXT_CHOICES } from "@/content/textChoices";
 import { instantiate, type Template } from "./variants";
 import type { ChapterKey, Choice, EventType, HaldenEvent, JELine, RawEvent, TrapKind } from "./types";
@@ -139,7 +140,7 @@ function withOptions(ev: HaldenEvent): HaldenEvent {
 
 /** Final touches every dealing gets: its entity in the group, and the account list for its entry. */
 function finish(ev: HaldenEvent): HaldenEvent {
-  return withFallback(withOptions(placeInGroup(ev)));
+  return asMultipleChoice(withFallback(withOptions(placeInGroup(ev))));
 }
 
 /** Written-answer fields get readable options, shuffled the same way every time. */

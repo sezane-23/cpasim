@@ -51,6 +51,8 @@ export interface Choice {
   /** For wrong options: how it's wrong and the coaching message. */
   kind?: TrapKind;
   msg?: string;
+  /** For number options: the value it stands for (drives trap replay). */
+  v?: number;
 }
 
 export interface Field {

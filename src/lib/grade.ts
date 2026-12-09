@@ -49,7 +49,7 @@ export function gradeFields(ev: HaldenEvent, vals: Record<string, string>): Grad
       if (!raw) return { incomplete: `Pick an answer for “${f.label}”.` };
       const c = f.choices.find((x) => x.label === raw);
       if (!c) return { incomplete: `Pick an answer for “${f.label}”.` };
-      if (!c.ok) return { ok: false, kind: c.kind ?? "account", msg: c.msg ?? "Not that one." };
+      if (!c.ok) return { ok: false, kind: c.kind ?? "account", msg: c.msg ?? "Not that one.", ...(c.v != null && f.key != null ? { got: c.v, want: [f.key] } : {}) };
       continue;
     }
     if (f.date) {

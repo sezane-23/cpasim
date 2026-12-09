@@ -58,6 +58,21 @@ for (const e0 of EVENTS) {
 }
 
 const covered = new Set(TEMPLATES.flatMap((t) => t.src ?? []));
+// Multiple choice: every non-entry field is pick-one, with 2-6 distinct options and exactly one right.
+{
+  let n = 0;
+  for (const e0 of EVENTS) for (const visit of e0.variable ? [0, 1, 2, 3, 4] : [0]) {
+    const e = eventFor(e0.id, visit)!;
+    for (const f of e.fields ?? []) {
+      n++;
+      if (!f.choices) { fail(e.id, `"${f.label}" isn't multiple choice`); continue; }
+      if (f.choices.length < 2 || f.choices.length > 6) fail(e.id, `"${f.label}" has ${f.choices.length} options`);
+      if (f.choices.filter((c) => c.ok).length !== 1) fail(e.id, `"${f.label}" needs exactly one right option`);
+      if (new Set(f.choices.map((c) => c.label)).size !== f.choices.length) fail(e.id, `"${f.label}" has duplicate options`);
+    }
+  }
+  console.log(`Multiple choice: ${n} fields checked`);
+}
 // Written answers: every one has readable options to fall back on, with exactly one right and each trap labeled.
 {
   let n = 0;
